@@ -289,7 +289,7 @@ let PERS=null,ses=null;try{ses=JSON.parse(sessionStorage.getItem('va:ses'))}catc
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(ced){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(ced),'PBKDF2',false,['deriveBits']);
   return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(PERS.salt),iterations:PERS.it},k,384))}
-async function lookup(ced){const b=await derive(ced);const h=[...b.slice(0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');const r=PERS.list.find(x=>x.h===h);if(!r)return null;
+async function lookup(ced){if(ced.length===9)ced='0'+ced;const b=await derive(ced);const h=[...b.slice(0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');const r=PERS.list.find(x=>x.h===h);if(!r)return null;
   const key=await crypto.subtle.importKey('raw',b.slice(16,48),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(r.iv)},key,b64(r.e));return JSON.parse(new TextDecoder().decode(pt))}
 function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display='none');
   $('#main').innerHTML=`<div class="card" style="max-width:420px;margin:24px auto"><h2>Ingresar</h2><p class="muted">Escribe tu cédula para la primera revisión. Para el reconteo (verificador) escribe tu cédula con un <b>2</b> al final.</p>
