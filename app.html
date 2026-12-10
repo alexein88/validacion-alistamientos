@@ -402,9 +402,9 @@ async function openScan(){hpush();SCANID++;const o=orders[cur];if(!seen[cur])see
   $('#vx').onclick=()=>{stopScan();renderWork()};$('#vunk').onclick=()=>{stopScan();asignarSheet()};$('#vver').onclick=()=>{stopScan();renderWork();novedadesSheet()};
   if(!await openCam()){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador o cierra otras apps que usen la cámara.';return}
   live=true;updHud();$('#vst').textContent='Cargando cámara inteligente…';
-  const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};$('#vst').textContent='Pasa la cámara despacio por el alistamiento, con los productos a la vista. La IA revisa cada pocos segundos.';dg('IA: conectando…');
-  aiLoop(o,dg,async()=>{dg('Lector: cargando (la 1ª vez tarda)…');try{await getOCR();dg('Lector: listo')}catch(e){dg('Lector: ERROR al cargar ('+(e&&e.message||e)+'). Revisa internet.');$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet y vuelve a abrir la cámara.';return}
-  await loadRefs(o);if(!live)return;$('#vst').textContent=(REF.length?'Con fotos de '+new Set(REF.map(r=>r.m)).size+' SKUs. ':'')+''+'Acércate a cada producto (a 30-50 cm) con el nombre visible. Lo que no detecte lo cuentas a mano al finalizar.'+'';loop()})}
+  const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};
+  const USE_AI=false;(USE_AI?f=>aiLoop(o,dg,f):f=>f())(async()=>{dg('Lector: cargando (la 1ª vez tarda)…');try{await getOCR();dg('Lector: listo')}catch(e){dg('Lector: ERROR al cargar ('+(e&&e.message||e)+'). Revisa internet.');$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet y vuelve a abrir la cámara.';return}
+  await loadRefs(o);if(!live)return;$('#vst').textContent='Reconocimiento por imagen: '+new Set(REF.map(r=>r.m)).size+' de '+o.items.length+' SKUs tienen video de referencia. Muestra cada producto de cerca.';loop()})}
 let MZ=null,AIM=['gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.5-flash-lite'],AIX=0,AIOFF=0;
 function aiFrame(v){const W=v.videoWidth,H=v.videoHeight,k=Math.min(1,1024/Math.max(W,H)),c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75).split(',')[1]}
 async function aiAsk(b64,o){const list=o.items.map(i=>i.m+' | '+i.d+(base[i.m]?.kw?' | '+base[i.m].kw:'')).join('\n');
@@ -455,7 +455,7 @@ async function loop(){const v=$('#vid');if(!live||!v)return;
   if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.05,sy=v.videoHeight*.1,sw=v.videoWidth*.9,sh=v.videoHeight*.8,k=Math.min(1,1100/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
     try{const t1=Date.now();const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;
       if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,8);{const rd=lastTxt.replace(/\s+/g,' ').trim();if($('#vdg'))$('#vdg').textContent='Lee: '+(rd?'"'+rd.slice(0,50)+'"':'(nada)')+(mo[0]?' · '+mo[0].i.d.slice(0,22)+' '+Math.round(mo[0].s*100)+'%':'')+' · '+((Date.now()-t1)/1000).toFixed(1)+'s'}const mx=match(lastTxt,BX.l).slice(0,1).map(x=>({...x,s:x.s*.8}));
-      const now=new Set();let wb=null,best=0;if(Date.now()-lastBC<2500){drawBox();if(live)setTimeout(loop,300);return}const SC={},WB={};for(const x of mo.filter(x=>x.s>=.5)){now.add(x.i.m);SC[x.i.m]=x.s;WB[x.i.m]=wordBox(r.data.words,x.i.d)}if(!now.size)for(const x of mx)if(x.s>=.5){now.add(x.i.m);SC[x.i.m]=x.s;WB[x.i.m]=wordBox(r.data.words,x.i.d);break}if(!now.size){const im=imgMatch(v);if(im)now.add(im)}
+      const now=new Set();let wb=null,best=0;if(Date.now()-lastBC<2500){drawBox();if(live)setTimeout(loop,300);return}const SC={},WB={};for(const x of mo.filter(x=>x.s>=.5)){now.add(x.i.m);SC[x.i.m]=x.s;WB[x.i.m]=wordBox(r.data.words,x.i.d)}if(!now.size)for(const x of mx)if(x.s>=.5){now.add(x.i.m);SC[x.i.m]=x.s;WB[x.i.m]=wordBox(r.data.words,x.i.d);break}{const im=imgMatch(v);if(im)now.add(im)}
       for(const m in hit)if(!now.has(m))hit[m]=0;for(const m in pres)if(pres[m]&&!now.has(m)){miss[m]=(miss[m]||0)+1;if(miss[m]>=2)pres[m]=false}
       for(const m of now){miss[m]=0;hit[m]=(hit[m]||0)+1;best=SC[m]||0;wb=WB[m]||null;const it=itemOf(o,m),bb=wb?{x0:sx+wb.x0/k,y0:sy+wb.y0/k,x1:sx+wb.x1/k,y1:sy+wb.y1/k}:{x0:(v.videoWidth-Math.min(v.videoWidth,v.videoHeight)*.8)/2,y0:(v.videoHeight-Math.min(v.videoWidth,v.videoHeight)*.8)/2,x1:(v.videoWidth+Math.min(v.videoWidth,v.videoHeight)*.8)/2,y1:(v.videoHeight+Math.min(v.videoWidth,v.videoHeight)*.8)/2};
         if(false){BOX={...bb,t:Date.now(),col:'#ffd27a',lab:'Confirmando… '+it.d}}
@@ -574,7 +574,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210202830';
+const APP_V='20261210203157';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
