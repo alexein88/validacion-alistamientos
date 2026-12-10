@@ -89,8 +89,9 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){stopScan();cl
 function decode(buf){const b=new Uint8Array(buf);if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);return null}
 async function loadXLSX(){if(window.XLSX)return;await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)})}
 async function fileRows(f){const buf=await f.arrayBuffer();const t=decode(buf);if(t)return t.split(/\r?\n/).map(l=>l.split('\t'));await loadXLSX();const wb=XLSX.read(buf);return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
-const OPLS=['ALVAREZ','LOGEX','MTM','SOSI','MAYORÍAS'];
-function oplDe(t){t=norm(t);if(/logex|484794|sersupport/.test(t))return'LOGEX';if(/alvarez|485042/.test(t))return'ALVAREZ';if(/\bmtm\b/.test(t))return'MTM';if(/sosi/.test(t))return'SOSI';if(/mayor/.test(t))return'MAYORÍAS';return''}
+const OPL_COD={'485058':'DINACOMSA','485042':'ALVAREZ','484794':'LOGEX','497716':'SOSI','492542':'QUICK','494836':'MTM'};
+const OPLS=['ALVAREZ','LOGEX','MTM','SOSI','QUICK','DINACOMSA','MAYORÍAS'];
+function oplDe(t){t=norm(t);for(const k in OPL_COD)if(new RegExp('\\b'+k+'\\b').test(t))return OPL_COD[k];for(const n of OPLS)if(t.includes(norm(n).slice(0,5)))return n;if(/sersupport/.test(t))return'LOGEX';return''}
 function parseSAP(rows,fname){
   const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='Transporte')&&r.some(c=>String(c).trim()==='Material'));
   if(hi<0)throw new Error('No encontré el encabezado (Transporte / Material) en '+fname);
@@ -329,7 +330,7 @@ function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display
 function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
 
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210171236';
+const APP_V='20261210171807';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
