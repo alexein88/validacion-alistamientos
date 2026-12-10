@@ -97,7 +97,7 @@ function parseSAP(rows,fname){
   const op=/logex/i.test(fname)?'Logex':/alvarez|álvarez/i.test(fname)?'Alvarez':'';
   const out=[];
   for(const r of rows.slice(hi+1)){const t=g(r,'Transporte');if(!/^\d+$/.test(t))continue;
-    out.push({t,tipo:g(r,'Tipo Entrega'),m:g(r,'Material'),d:g(r,'Denominación'),q:num(g(r,'Cantidad')),fe:g(r,'Fecha Despacho'),veh:g(r,'Vehiculo'),cond:g(r,'Responsable de Ruta'),op:op||g(r,'Nombre Transp'),ent:g(r,'Entrega'),sol:g(r,'Solic.')})}
+    out.push({t,tipo:g(r,'Tipo Entrega'),m:g(r,'Material'),d:g(r,'Denominación'),q:num(g(r,'Cantidad')),fe:g(r,'Fecha Despacho'),veh:g(r,'Vehiculo'),cond:g(r,'Responsable de Ruta'),viaje:g(r,'Viaje'),transp:g(r,'Nombre Transp'),peso:num(g(r,'Peso bruto')),op:op||g(r,'Nombre Transp'),ent:g(r,'Entrega'),sol:g(r,'Solic.')})}
   return out}
 async function parseBase(f){const rows=await fileRows(f);const hi=rows.findIndex(r=>r.some(c=>/CODIGO SAP/i.test(c)));if(hi<0)throw new Error('BASE CAJAS: no encontré la columna CODIGO SAP');
   const H=rows[hi].map(c=>String(c).trim().toUpperCase());const ic=H.findIndex(c=>c.startsWith('CODIGO SAP')),iu=H.findIndex(c=>c.startsWith('UNIDADES X CAJA')),id=H.findIndex(c=>c.startsWith('DESCRIP')),it=H.findIndex(c=>c.startsWith('TIPO SKU'));
@@ -105,13 +105,14 @@ async function parseBase(f){const rows=await fileRows(f);const hi=rows.findIndex
 function buildOrders(lines,soloBase){
   const o={};let excl=0,cerv=0;
   for(const l of lines){if(l.tipo==='ZEV1'){cerv++;continue}const b=base&&base[l.m];if(soloBase&&!b){excl++;continue}
-    const t=o[l.t]||(o[l.t]={transporte:l.t,operador:l.op,fecha:l.fe,vehiculo:l.veh,responsable:l.cond,items:{}});
+    const t=o[l.t]||(o[l.t]={transporte:l.t,operador:l.op,fecha:l.fe,vehiculo:l.veh,responsable:l.cond,viaje:l.viaje,transportista:l.transp,peso:0,_e:new Set(),_c:new Set(),items:{}});t.peso+=l.peso||0;t._e.add(l.ent);t._c.add(l.sol);
     const it=t.items[l.m]||(t.items[l.m]={m:l.m,d:l.d,q:0,ux:b?b.ux:0,tipo:b?b.tipo:'',ent:[]});it.q+=l.q;it.ent.push([l.ent,l.sol,l.q])}
-  const arr=Object.values(o).map(t=>({...t,items:Object.values(t.items).sort((a,b)=>a.d.localeCompare(b.d))}));
+  const arr=Object.values(o).map(({_e,_c,...t})=>({...t,entregas:_e.size,clientes:_c.size,items:Object.values(t.items).sort((a,b)=>a.d.localeCompare(b.d))}));
   return{arr,excl,cerv}}
 
 /* ---------- vistas ---------- */
-function route(){const h=(location.hash||'#cargar').slice(1);document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
+function info(o){return`<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · ${esc(o.responsable)} · ${esc(o.fecha)}${o.entregas!=null?' · '+o.entregas+' entregas · '+o.clientes+' clientes':''}${o.peso?' · '+Math.round(o.peso/1000).toLocaleString('es')+' kg':''} · ${o.items.length} SKUs</span>`}
+function route(){if(PERS&&!ses)return vLogin();let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.rol==='A'?['cargar','alistar']:['cargar','verificar','reporte'];if(!ok.includes(h)){h=ok[1];history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
 window.addEventListener('hashchange',route);
@@ -142,10 +143,10 @@ function vLista(m){
   const ok=m==='A'?['pendiente','alistando','alistado']:['pendiente','alistado','verificando'];
   const list=Object.values(orders).filter(o=>ok.includes(o.estado)).sort((a,b)=>a.transporte.localeCompare(b.transporte));
   $('#main').innerHTML=`<h2>${m==='A'?'Verificación del auxiliar':'Verificación final (verificador)'}</h2>
-  <label class="muted" for="nom">Tu nombre</label><input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Nombre y apellido">
+  ${ses?`<div class="card row" style="justify-content:space-between"><span>Ingresaste como <b>${esc(ses.nombre)}</b></span><button id="salir">Salir</button></div>`:`<label class="muted" for="nom">Tu nombre</label><input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Nombre y apellido">`}
   <p class="muted" style="margin-top:14px">${m==='A'?'Elige el transporte que alistaste para verificarlo con la cámara.':'Elige el transporte a verificar. Cuenta desde cero; al final escaneas el QR del auxiliar.'}</p>
-  <div class="list">${list.length?list.map(o=>`<div class="card" data-t="${esc(o.transporte)}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(o.transporte)}</b><span class="tag t-${esc(o.estado)}">${esc(m==='A'&&o.estado==='alistado'?'Terminado · ver QR':ESTADO[o.estado])}</span></div><span class="muted">${esc(o.vehiculo)} · ${esc(o.operador)} · ${esc(o.responsable)} · ${o.items.length} SKUs</span></div>`).join(''):'<p class="muted">No hay transportes en esta etapa.</p>'}</div>`;
-  $('#nom').oninput=e=>ls.set('nombre',e.target.value.trim());
+  <div class="list">${list.length?list.map(o=>`<div class="card" data-t="${esc(o.transporte)}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(o.transporte)}</b><span class="tag t-${esc(o.estado)}">${esc(m==='A'&&o.estado==='alistado'?'Terminado · ver QR':ESTADO[o.estado])}</span></div><div style="margin-top:4px">${info(o)}</div></div>`).join(''):'<p class="muted">No hay transportes en esta etapa.</p>'}</div>`;
+  $('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));$('#salir')&&($('#salir').onclick=logout);
   document.querySelectorAll('[data-t]').forEach(c=>c.onclick=()=>{if(m==='A'&&orders[c.dataset.t].estado==='alistado')return qrSheet(c.dataset.t);if(!(ls.get('nombre')||'').trim()){toast('Escribe tu nombre primero',1);$('#nom').focus();return}startWork(c.dataset.t,m)});
 }
 
@@ -163,7 +164,7 @@ function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   const items=o.items.filter(i=>!f||norm(i.d+' '+i.m).includes(norm(f)));
   $('#main').innerHTML=`<button id="back">← Volver</button>
   <h2 style="margin-top:12px">${mode==='A'?'Verificación auxiliar':'Verificación final'} ${esc(o.transporte)}</h2>
-  <span class="muted">${esc(o.vehiculo)} · ${esc(o.operador)} · ${esc(ls.get('nombre'))}</span>
+  <div>${info(o)}</div><span class="muted">${esc(ses?.nombre||ls.get('nombre'))}</span>
   <div class="bar"><i style="width:${q?c/q*100:0}%"></i></div><span class="muted">${c} de ${q} unidades · ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length} SKUs completos</span>
   <input type="search" id="flt" placeholder="Buscar SKU por descripción o código" value="${esc(f)}" style="margin:12px 0">
   <div>${items.map(i=>{const n=counts[i.m]||0;return`<div class="sku ${n===i.q?'ok':n>i.q?'over':''}" data-m="${esc(i.m)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${cajas(i.q,i.ux)}</span></div><div class="q">${n}/${i.q}</div></div>`}).join('')}</div>
@@ -283,8 +284,29 @@ async function scanQR(t){sheet(`<video id="qv" playsinline muted autoplay style=
   const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});
   const tick=async()=>{if(!on)return;const v=$('#qv');if(!v){end();return}if(v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;g.drawImage(v,0,0);const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r&&r.data){end();if(!(await importCode(t,r.data)))scanQR(t);return}}requestAnimationFrame(tick)};tick()}
 
+/* ---------- ingreso con cédula ---------- */
+let PERS=null,ses=null;try{ses=JSON.parse(sessionStorage.getItem('va:ses'))}catch(e){}
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(ced){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(ced),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(PERS.salt),iterations:PERS.it},k,384))}
+async function lookup(ced){const b=await derive(ced);const h=[...b.slice(0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');const r=PERS.list.find(x=>x.h===h);if(!r)return null;
+  const key=await crypto.subtle.importKey('raw',b.slice(16,48),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(r.iv)},key,b64(r.e));return JSON.parse(new TextDecoder().decode(pt))}
+function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display='none');
+  $('#main').innerHTML=`<div class="card" style="max-width:420px;margin:24px auto"><h2>Ingresar</h2><p class="muted">Escribe tu cédula para la primera revisión. Para el reconteo (verificador) escribe tu cédula con un <b>2</b> al final.</p>
+  <form id="lf"><input type="text" id="ced" inputmode="numeric" autocomplete="off" placeholder="Número de cédula" style="font-size:22px;letter-spacing:2px"><button class="pri" style="width:100%;margin-top:12px" id="lb">Ingresar</button></form><p id="lm" class="muted"></p></div>`;
+  $('#ced').focus();
+  $('#lf').onsubmit=async e=>{e.preventDefault();const v=$('#ced').value.replace(/\D/g,'');if(v.length<6){$('#lm').textContent='Cédula incompleta';return}
+    $('#lb').disabled=true;$('#lm').textContent='Validando…';
+    try{let p=null,rol='A';if(v.length<=10)p=await lookup(v);if(!p&&v.endsWith('2')){p=await lookup(v.slice(0,-1));rol='V'}
+      if(!p){$('#lm').textContent='Cédula no registrada en la base del personal.';$('#lb').disabled=false;return}
+      ses={nombre:p.n,cargo:p.c||'',rol};sessionStorage.setItem('va:ses',JSON.stringify(ses));ls.set('nombre',p.n);
+      location.hash=rol==='A'?'#alistar':'#verificar';route();toast('Bienvenido, '+p.n+(rol==='V'?' · Reconteo':' · Primera revisión'))}
+    catch(x){$('#lm').textContent='No se pudo validar. Intenta de nuevo.';$('#lb').disabled=false}}}
+function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
+
 /* ---------- arranque ---------- */
 (async()=>{
+  try{const r=await fetch('personal.json',{cache:'no-store'});if(r.ok)PERS=await r.json()}catch(e){}
   db=phoneDB();
   db.collection('ordenes').onSnapshot(s=>{const n={};s.docs.forEach(d=>{n[d.id||d.data().transporte]={...d.data()}});orders=n;
     if(cur){if(!$('#sheet').classList.contains('on'))renderWork()}else if(!$('#sheet').classList.contains('on'))route()},e=>toast('Error leyendo transportes',1));
