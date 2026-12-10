@@ -362,8 +362,11 @@ function emb(src){return tf.tidy(()=>{const e=mnet.infer(src,true).reshape([-1])
 async function loadRefs(o){REF=[];if(!SHARED)return;try{const ss=await Promise.all(o.items.map(i=>db.doc('fotos/'+i.m).get()));const has=ss.some(s=>s.exists);if(!has)return;await getNet();
   for(let n=0;n<ss.length;n++){if(!ss[n].exists)continue;const d=ss[n].data();for(const src of [d.u,d.c,...(Array.isArray(d.v)?d.v:[])]){if(!src||!String(src).startsWith('data:image/'))continue;const im=new Image();im.src=src;await im.decode();REF.push({m:o.items[n].m,e:emb(im)})}}}catch(e){REF=[]}}
 function imgMatch(v){if(!REF.length||!mnet)return null;const c=document.createElement('canvas'),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
-  const e=emb(c),best={};for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];if(!(best[r.m]>=d))best[r.m]=d}const a=Object.entries(best).sort((x,y)=>y[1]-x[1]);
-  if(a.length&&a[0][1]>=.8&&(a.length<2||a[0][1]-a[1][1]>=.05))return a[0][0];return null}
+  const e=emb(c),L=[];for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
+  /* kNN: los 3 más parecidos deben ser del mismo SKU y >= .65; además debe repetirse en 2 lecturas seguidas */
+  const k=L.slice(0,3);let m=null;if(k.length===3&&k.every(x=>x[0]===k[0][0]&&x[1]>=.65))m=k[0][0];
+  const ok=m&&IMLAST===m;IMLAST=m;return ok?m:null}
+let IMLAST=null;
 let LASTM=null,seen={},lastSeen='',t0=0,pres={},miss={},porCaja=false,hist=[],hit={},actx=null,BOX=null,EAN={},bdet=null,TRK=[],lastBC=0,UNK={};
 async function getBD(){if(bdet)return bdet;try{if(!('BarcodeDetector' in window)){const mod=await import('https://cdn.jsdelivr.net/npm/barcode-detector@2/+esm');window.BarcodeDetector=mod.BarcodeDetector}
   const sup=await BarcodeDetector.getSupportedFormats?.()||[];const want=['ean_13','ean_8','upc_a','upc_e','code_128','itf','code_39'].filter(f=>!sup.length||sup.includes(f));bdet=new BarcodeDetector({formats:want})}catch(e){bdet=null}return bdet}
@@ -591,7 +594,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210210135';
+const APP_V='20261210212547';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
