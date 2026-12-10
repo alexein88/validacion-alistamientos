@@ -75,6 +75,8 @@ header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
 a.back{display:inline-block;color:var(--acc2);text-decoration:none;font-weight:700;margin:0 0 8px;padding:6px 0}
 .vj{display:inline-block;margin:4px 0 2px;padding:3px 12px;border-radius:8px;background:var(--acc);color:#fff;font-weight:800;font-size:15px;letter-spacing:.5px}.vj.v2{background:#e08a00;color:#111}
 .p1{min-height:40px;min-width:52px;padding:4px 10px;margin-right:6px;background:var(--acc);color:#fff;border:0;font-size:16px;vertical-align:middle}
+.wl{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}.wr{display:flex;gap:12px;align-items:center;padding:12px 14px 12px 16px;border-bottom:1px solid var(--line);position:relative;cursor:pointer}.wr:last-child{border-bottom:0}.wr::before{content:'';position:absolute;inset:0 auto 0 0;width:5px;background:var(--st)}
+.wd{flex:1;min-width:0}.wd b{display:block;font-weight:600;line-height:1.3}.wd span{font-size:13px;color:var(--mut)}.wq{text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.wq b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}.wq small{font-size:14px;color:var(--mut);font-weight:600}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:12px}.sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}.sum b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.sum span{font-size:12px;color:var(--mut);font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}.tile{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:132px;transition:transform .1s}.tile:active{transform:scale(.98)}
 .tile svg{color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);border-radius:12px;padding:8px;width:46px;height:46px;margin-bottom:6px}.tile b{font-size:16px;line-height:1.2}.tile span{font-size:13px;color:var(--mut)}.tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
@@ -248,19 +250,20 @@ let BX=null;function baseList(o){const inO=new Set(o.items.map(i=>i.m));return O
 function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   const{q,c}=totals(o);const f=$('#flt')?.value||'';
   const items=o.items.filter(i=>!f||norm(i.d+' '+i.m).includes(norm(f)));
-  $('#main').innerHTML=`<button id="back">← Volver</button>
-  <h2 style="margin-top:12px">${mode==='A'?'Verificación Auxiliar':'Verificación Controlador'} ${esc(o.transporte)}</h2>
-  <div>${info(o)}</div><div class="row" style="justify-content:space-between"><span class="muted">${esc(ses?.nombre||ls.get('nombre'))}</span><b class="tmr" style="font-size:20px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b></div>
-  <div class="bar"><i style="width:${q?c/q*100:0}%"></i></div><span class="muted">${c} de ${q} unidades · ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length} SKUs completos</span>
-  <input type="search" id="flt" placeholder="Buscar SKU por descripción o código" value="${esc(f)}" style="margin:12px 0">
-  <div>${items.map(i=>{const n=counts[i.m]||0;return`<div class="sku ${n===i.q?'ok':n>i.q?'over':''}" data-m="${esc(i.m)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${cajas(i.q,i.ux)}</span></div><div class="q"><button class="p1" data-p1="${esc(i.m)}" aria-label="Contar con cámara">📷 Contar</button> ${n}/${i.q}<br><small style="font-size:12px;color:${n===i.q?'var(--ok)':n>i.q?'var(--bad)':'var(--mut)'}">${n===i.q?'COMPLETO':n>i.q?'SOBRAN '+(n-i.q):n?'FALTAN '+(i.q-n):'PENDIENTE'}</small></div></div>`}).join('')}</div>
-  ${extras(counts).length?`<h3 style="margin:18px 0 4px;color:var(--bad)">No constan en el pedido</h3>${extras(counts).map(k=>{const i=itemOf(o,k);return`<div class="sku over" data-m="${esc(k)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code)} · NO CONSTA</span></div><div class="q">${counts[k]}<br><small style="font-size:12px;color:var(--bad)">NO CONSTA</small></div></div>`}).join('')}`:''}
-  <button class="pri" id="fin" style="width:100%;margin-top:16px">Finalizar</button>
-  <div class="scanbar"><button class="btn pri" id="scan">Escanear con cámara</button><button class="btn" id="man0" style="flex:0 1 auto">Buscar</button></div>`;
-  $('#back').onclick=()=>{stopWork();route()};
+  const okN=o.items.filter(i=>(counts[i.m]||0)===i.q).length,pct=o.items.length?Math.round(okN/o.items.length*100):0;
+  const st=(i,n)=>i.extra?['NO CONSTA','var(--bad)']:n===i.q?['COMPLETO','var(--ok)']:n>i.q?['SOBRAN '+(n-i.q),'var(--bad)']:n?['FALTAN '+(i.q-n),'var(--warn)']:['PENDIENTE','var(--mut)'];
+  const row=i=>{const n=counts[i.m]||0,x=st(i,n);return`<div class="wr" data-m="${esc(i.m)}" style="--st:${x[1]}"><div class="wd"><b>${esc(i.d)}</b><span>${esc(i.code||i.m)}${i.extra?'':' · Pedido '+i.q}</span></div><div class="wq"><b>${n}${i.extra?'':'<small>/'+i.q+'</small>'}</b><span class="pill">${x[0]}</span></div></div>`};
+  $('#main').innerHTML=`<a href="#" id="back" class="back">‹ Despachos</a>
+  <div class="card" style="margin-top:0;padding:14px 16px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><div><div class="tr" style="font-size:22px;font-weight:800">${esc(o.vehiculo||o.transporte)}</div><span class="vj${vjL(o.viaje)==='VIAJE 1'?'':' v2'}">${esc(vjL(o.viaje))}</span><div class="muted">${esc(o.operador||'')} · Transporte ${esc(o.transporte)}</div></div><b class="tmr" style="font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap">⏱ ${fmtT(Date.now()-tIni())}</b></div>
+   <div class="row" style="justify-content:space-between;margin-top:10px"><span class="muted">${mode==='A'?'Verificación Auxiliar':'Verificación Controlador'}</span><b>${okN} / ${o.items.length} SKUs</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+  <input type="search" id="flt" placeholder="Buscar SKU" value="${esc(f)}" style="margin:4px 0 10px">
+  <div class="wl">${items.map(row).join('')}</div>
+  ${extras(counts).length?`<h3 style="margin:18px 0 6px;color:var(--bad);font-size:16px">No constan en el pedido</h3><div class="wl">${extras(counts).map(k=>row(itemOf(o,k))).join('')}</div>`:''}
+  <div class="scanbar"><button class="btn pri" id="scan" style="flex:2;white-space:nowrap">Escanear</button><button class="btn" id="fin" style="flex:1">Finalizar</button></div>`;
+  $('#back').onclick=e=>{e.preventDefault();stopWork();route()};
   const fl=$('#flt');fl.oninput=()=>{const p=fl.selectionStart;renderWork();const n=$('#flt');n.focus();n.setSelectionRange(p,p)};
-  document.querySelectorAll('.sku').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));document.querySelectorAll('[data-p1]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();contarSku(b.dataset.p1)});
-  $('#fin').onclick=novedadesSheet;$('#scan').onclick=openScan;$('#man0').onclick=()=>manual('')}
+  document.querySelectorAll('.wr').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));
+  $('#fin').onclick=novedadesSheet;$('#scan').onclick=openScan}
 function skuSheet(m,fromScan){const o=orders[cur];const i=itemOf(o,m);if(!i)return;
   const draw=()=>{const n=counts[m]||0;sheet(`${i.extra?'<p style="background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px">NO CONSTA EN EL PEDIDO · cuenta cuántas hay</p>':''}<b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no está en el pedido':'pedido '+cajas(i.q,i.ux)}${i.ux?' · caja de '+i.ux:''}</span>
   <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">contadas${i.ux&&n>=i.ux?' · '+Math.floor(n/i.ux)+' caja(s) completa(s)':''} ${i.extra?'':' · faltan '+Math.max(i.q-n,0)}</p>
@@ -551,7 +554,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210201509';
+const APP_V='20261210201705';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
