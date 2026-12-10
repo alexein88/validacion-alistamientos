@@ -387,7 +387,7 @@ const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=M
 const tIni=()=>cdoc?.inicio||t0||Date.now();
 
 setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni());document.querySelectorAll('.tmr').forEach(e=>e.textContent=v)},1000);
-async function openScan(){hpush();const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
+async function openScan(){hpush();SCANID++;const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
   document.getElementById('full')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
   <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
@@ -402,9 +402,24 @@ async function openScan(){hpush();const o=orders[cur];if(!seen[cur])seen[cur]=ne
   $('#vx').onclick=()=>{stopScan();renderWork()};$('#vunk').onclick=()=>{stopScan();asignarSheet()};$('#vver').onclick=()=>{stopScan();renderWork();novedadesSheet()};
   if(!await openCam()){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador o cierra otras apps que usen la cámara.';return}
   live=true;updHud();$('#vst').textContent='Cargando cámara inteligente…';
-  const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};dg('Lector: cargando (la 1ª vez tarda)…');try{await getOCR();dg('Lector: listo')}catch(e){dg('Lector: ERROR al cargar ('+(e&&e.message||e)+'). Revisa internet.');$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet y vuelve a abrir la cámara.';return}
-  await loadRefs(o);if(!live)return;$('#vst').textContent=(REF.length?'Con fotos de '+new Set(REF.map(r=>r.m)).size+' SKUs. ':'')+''+'Acércate a cada producto (a 30-50 cm) con el nombre visible. Lo que no detecte lo cuentas a mano al finalizar.'+'';loop()}
-let MZ=null;
+  const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};$('#vst').textContent='Pasa la cámara despacio por el alistamiento, con los productos a la vista. La IA revisa cada pocos segundos.';dg('IA: conectando…');
+  aiLoop(o,dg,async()=>{dg('Lector: cargando (la 1ª vez tarda)…');try{await getOCR();dg('Lector: listo')}catch(e){dg('Lector: ERROR al cargar ('+(e&&e.message||e)+'). Revisa internet.');$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet y vuelve a abrir la cámara.';return}
+  await loadRefs(o);if(!live)return;$('#vst').textContent=(REF.length?'Con fotos de '+new Set(REF.map(r=>r.m)).size+' SKUs. ':'')+''+'Acércate a cada producto (a 30-50 cm) con el nombre visible. Lo que no detecte lo cuentas a mano al finalizar.'+'';loop()})}
+let MZ=null,AIM=['gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.5-flash-lite'],AIX=0,AIOFF=0;
+function aiFrame(v){const W=v.videoWidth,H=v.videoHeight,k=Math.min(1,1024/Math.max(W,H)),c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75).split(',')[1]}
+async function aiAsk(b64,o){const list=o.items.map(i=>i.m+' | '+i.d+(base[i.m]?.kw?' | '+base[i.m].kw:'')).join('\n');
+  const prompt=`Eres verificador de una bodega. En la imagen hay productos de un pedido. Lista de SKUs del pedido (codigo | descripcion SAP abreviada | palabras del empaque):\n${list}\n\nIdentifica qué productos de la lista se ven en la imagen y cuántas unidades se ven de cada uno (cuenta solo las que se ven con claridad). Responde SOLO JSON: [{"c":"codigo","n":cantidad}]. Usa solo códigos de la lista. Si no reconoces ninguno responde [].`;
+  for(;AIX<AIM.length;AIX++){const r=await fetch(`https://firebasevertexai.googleapis.com/v1beta/projects/${FB.projectId}/models/${AIM[AIX]}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':FB.apiKey},body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:b64}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
+    if(r.status===429||r.status===404){continue}if(!r.ok)throw new Error('IA '+r.status);const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');try{const a=JSON.parse(t.replace(/^```json|```$/g,''));return Array.isArray(a)?a:[]}catch(e){return[]}}
+  AIOFF=Date.now();throw new Error('LIMITE')}
+let SCANID=0;async function aiLoop(o,dg,fallback){let first=true;const my=++SCANID;
+  while(live&&$('#vid')&&my===SCANID){const v=$('#vid');if(!v.videoWidth){await new Promise(r=>setTimeout(r,300));continue}
+    if(AIOFF&&Date.now()-AIOFF<60000){dg('IA: límite gratis alcanzado. Lo que falte cuéntalo a mano al finalizar.');await new Promise(r=>setTimeout(r,5000));AIX=0;continue}
+    const t0=Date.now();dg('IA: analizando…');try{const a=await aiAsk(aiFrame(v),o);first=false;let nn=0;
+      for(const x of a){const it=o.items.find(i=>String(i.m)===String(x.c));const n=Math.max(0,parseInt(x.n)||0);if(!it||!n)continue;nn++;if(n>(counts[it.m]||0)){counts[it.m]=n;seen[cur].add(it.m);LASTM=it.m;save()}}
+      updHud();dg(`IA: ${nn?nn+' SKU'+(nn>1?'s':'')+' vistos':'ningún producto reconocido'} · ${((Date.now()-t0)/1000).toFixed(1)}s`)}
+    catch(e){if(e.message==='LIMITE')continue;if(first){dg('IA no disponible ('+e.message+'). Usando lector de texto…');return fallback()}dg('IA: error de conexión, reintentando…')}
+    await new Promise(r=>setTimeout(r,Math.max(1000,6500-(Date.now()-t0))))}}
 async function openCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   for(const c of [{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},{facingMode:{ideal:'environment'}},true]){try{stream=await navigator.mediaDevices.getUserMedia({video:c,audio:false});break}catch(e){stream=null}}
   if(!stream)return false;const v=$('#vid');if(!v){stream.getTracks().forEach(t=>t.stop());stream=null;return false}v.srcObject=stream;try{await v.play()}catch(e){}
@@ -559,7 +574,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210202444';
+const APP_V='20261210202830';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
