@@ -133,7 +133,7 @@ function buildOrders(lines,soloBase){
   const o={};let excl=0,cerv=0;
   for(const l of lines){if(l.tipo==='ZEV1'){cerv++;continue}const b=base&&base[l.m];if(soloBase&&!b){excl++;continue}
     const t=o[l.t]||(o[l.t]={transporte:l.t,operador:l.op,fecha:l.fe,vehiculo:l.veh,responsable:l.cond,viaje:l.viaje,transportista:l.transp,peso:0,_e:new Set(),_c:new Set(),items:{}});t.peso+=l.peso||0;t._e.add(l.ent);t._c.add(l.sol);
-    const it=t.items[l.m]||(t.items[l.m]={m:l.m,d:l.d,q:0,ux:b?b.ux:0,tipo:b?b.tipo:'',ent:[]});it.q+=l.q;it.ent.push([l.ent,l.sol,l.q])}
+    const it=t.items[l.m]||(t.items[l.m]={m:l.m,d:l.d,q:0,ux:b?b.ux:0,tipo:b?b.tipo:'',ent:[]});it.q+=l.q;it.ent.push({e:l.ent,s:l.sol,q:l.q})}
   const arr=Object.values(o).map(({_e,_c,...t})=>({...t,entregas:_e.size,clientes:_c.size,items:Object.values(t.items).sort((a,b)=>a.d.localeCompare(b.d))}));
   return{arr,excl,cerv}}
 
@@ -153,23 +153,24 @@ function vCargar(){
   <input type="checkbox" id="soloBase" checked hidden></div><div id="prev"></div></div>
   <h2 style="margin-top:24px">Transportes cargados (${list.length})</h2>
   ${list.length?list.map(o=>`<div class="card row" style="justify-content:space-between"><div><b>${esc(o.transporte)}</b> · ${esc(o.operador)} · ${esc(o.vehiculo)}<br><span class="muted">${o.items.length} SKUs · ${esc(o.fecha)}</span> <span class="tag t-${esc(o.estado)}">${esc(ESTADO[o.estado]||o.estado)}</span></div><button class="dang" data-del="${esc(o.transporte)}">Borrar</button></div>`).join(''):'<p class="muted">Aún no hay transportes. Sube un reporte arriba.</p>'}`;
-  $('#fSap').onchange=async e=>{try{let lines=[];for(const f of e.target.files){const L=parseSAP(await fileRows(f),f.name);lines=lines.concat(L)}preview=lines;showPrev()}catch(x){toast(x.message,1)}};
-  $('#soloBase').onchange=showPrev;if(preview)showPrev();
+  $('#fSap').onchange=async e=>{try{let lines=[];for(const f of e.target.files){const L=parseSAP(await fileRows(f),f.name);lines=lines.concat(L)}preview=lines;UPMSG='';showPrev()}catch(x){toast(x.message,1)}};
+  $('#soloBase').onchange=showPrev;if(preview)showPrev();else if(UPMSG)$('#prev').innerHTML=UPMSG;
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>sheet(`<h2>¿Borrar transporte ${esc(b.dataset.del)}?</h2><p class="muted">Se borran también los conteos de alistador y verificador.</p><div class="row"><button class="dang" id="ok">Sí, borrar</button><button id="no">Cancelar</button></div>`)||($('#no').onclick=close,$('#ok').onclick=async()=>{const t=b.dataset.del;await Promise.all([db.doc('ordenes/'+t).delete(),db.doc('conteos/'+t+'_A').delete(),db.doc('conteos/'+t+'_V').delete()]);close();toast('Borrado')}));
 }
-const bk=()=>ses?.up?'<a href="#inicio" class="back">‹ Inicio</a>':'';
+let UPMSG='';const bk=()=>ses?.up?'<a href="#inicio" class="back">‹ Inicio</a>':'';
 function vFotos(){$('#main').innerHTML=`${bk()}<h2>Fotos de productos</h2>`+(SHARED?`<div class="card"><span class="muted" id="fcnt"></span><p class="muted" style="margin:2px 0 8px">Video: gira el producto despacio 5 s.</p><input type="search" id="fq" placeholder="Filtrar por descripción o código SAP"><div class="row" style="margin:8px 0"><label class="row muted"><input type="radio" name="ff" value="" checked style="width:20px;height:20px"> Todos</label><label class="row muted"><input type="radio" name="ff" value="no" style="width:20px;height:20px"> Sin foto</label><label class="row muted"><input type="radio" name="ff" value="si" style="width:20px;height:20px"> Con foto</label></div><div id="fr"></div><button id="fmore" style="width:100%;margin-top:8px">Ver más</button></div>`:'<p class="muted">Requiere la base compartida.</p>');if(SHARED)fotosUI()}
 function vBase(){$('#main').innerHTML=`${bk()}<div class="row" style="justify-content:space-between"><h2 style="margin:0">Base de cajas</h2><button class="pri" id="badd">+ Agregar SKU</button></div>
   <input type="search" id="bq" placeholder="Código SAP o descripción" style="margin-top:12px"><div id="bl" style="margin-top:8px"></div>`;
   const draw=()=>{const t=norm($('#bq').value).split(' ').filter(Boolean);const L=Object.entries(base).filter(([k,v])=>t.every(w=>norm(v.d+' '+k).includes(w))).sort((a,b)=>a[1].d.localeCompare(b[1].d)).slice(0,60);
     $('#bl').innerHTML=L.map(([k,v])=>`<div class="sku" data-b="${esc(k)}"><div><b>${esc(v.d)}</b><br><span class="muted">${esc(k)}${BOV[k]?' · editado':''}</span></div><div class="q">${v.ux?v.ux+' <span class="muted" style="font-size:12px">u/caja</span>':'<span class="dang" style="font-size:14px">sin dato</span>'}</div></div>`).join('')||'<p class="muted">Sin resultados.</p>';
     document.querySelectorAll('[data-b]').forEach(r=>r.onclick=()=>edB(r.dataset.b))};
-  const edB=k=>{const v=k?base[k]:{d:'',ux:0};sheet(`<h2>${k?'Editar SKU':'Agregar SKU'}</h2><label class="muted">Código SAP</label><input type="text" inputmode="numeric" id="ek" value="${esc(k||'')}" ${k?'disabled':''}>
+  const edB=k=>edSku(k,null,draw);
+  $('#bq').oninput=draw;$('#badd').onclick=()=>edB(null);draw()}
+function edSku(k,pre,after){const v=k?base[k]:{d:pre?.d||'',ux:0};k=k||'';const nk=pre?.m||'';sheet(`<h2>${k?'Editar SKU':'Agregar SKU'}</h2><label class="muted">Código SAP</label><input type="text" inputmode="numeric" id="ek" value="${esc(k||nk)}" ${k?'disabled':''}>
     <label class="muted" style="display:block;margin-top:10px">Descripción</label><input type="text" id="ed" value="${esc(v.d)}"><label class="muted" style="display:block;margin-top:10px">Unidades por caja</label><input type="number" inputmode="numeric" id="eu" value="${v.ux||''}">
     <div class="row" style="margin-top:14px"><button class="pri" id="eok" style="flex:1;min-height:52px">Guardar</button><button id="eno">Cancelar</button></div>`);
     $('#eno').onclick=close;$('#eok').onclick=async()=>{const c=(k||$('#ek').value).trim(),d=$('#ed').value.trim(),ux=Math.max(0,parseInt($('#eu').value)||0);if(!/^\d+$/.test(c)||!d){toast('Código y descripción son obligatorios',1);return}if(!k&&base[c]){toast('Ese código ya existe',1);return}
-      $('#eok').disabled=true;try{const r=await db.doc('conteos/_base').get();const cur=(r.exists&&r.data().s)||{};cur[c]={d,ux,tipo:base[c]?.tipo||'',por:ses?.nombre||'',at:Date.now()};await db.doc('conteos/_base').set({s:cur});BOV=cur;applyBase();close();toast('Guardado para todos');draw()}catch(e){toast('No se pudo guardar',1);$('#eok').disabled=false}}};
-  $('#bq').oninput=draw;$('#badd').onclick=()=>edB(null);draw()}
+      $('#eok').disabled=true;try{const r=await db.doc('conteos/_base').get();const cur=(r.exists&&r.data().s)||{};cur[c]={d,ux,tipo:base[c]?.tipo||'',por:ses?.nombre||'',at:Date.now()};await db.doc('conteos/_base').set({s:cur});BOV=cur;applyBase();close();toast('Guardado para todos');after&&after()}catch(e){toast('No se pudo guardar',1);$('#eok').disabled=false}}}
 function vInicio(){const O=Object.values(orders),c=e=>O.filter(o=>e.includes(o.estado)).length,nf=Object.keys(FOT||{}).length;
   const T=[['cargar','Subir alistamientos',O.length+' transportes cargados','M12 16V4m0 0l-5 5m5-5l5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3','var(--acc2)'],
    ['fotos','Fotos de productos',(nf?nf+' de '+Object.keys(base).length+' SKUs con foto':Object.keys(base).length+' SKUs'),'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8z','#a77bff'],
@@ -182,13 +183,23 @@ function vInicio(){const O=Object.values(orders),c=e=>O.filter(o=>e.includes(o.e
 function showPrev(){if(!preview)return;const sb=$('#soloBase').checked;if(sb&&!base){$('#prev').innerHTML='<p class="dang">Primero carga la BASE CAJAS o desmarca la casilla.</p>';return}
   const{arr,excl,cerv}=buildOrders(preview,sb);
   const nu=arr.filter(o=>!orders[o.transporte]).length,up=arr.filter(o=>orders[o.transporte]&&JSON.stringify(orders[o.transporte].items)!==JSON.stringify(o.items)).length,sc=arr.length-nu-up;
-  const VG={};for(const o of arr){const k=vjL(o.viaje);VG[k]=(VG[k]||0)+1}const sinO=arr.filter(o=>!o.operador).length,sinV=new Set(preview.map(l=>l.t).filter(t=>t&&!arr.some(o=>o.transporte===t))).size;
+  const BEER=/CERVEZA|PILSENER|\bCLUB\b|CORONA|\bIZI\b|BUDWEISER|STELLA|MICHELOB|BRAHMA|BIELA|AGUILA|AMSTEL|HEINEKEN/i;const MS={};for(const l of preview){if(l.tipo==='ZEV1'||base[l.m]||BEER.test(l.d||''))continue;const x=MS[l.m]||(MS[l.m]={m:l.m,d:l.d,q:0,t:new Set()});x.q+=l.q;x.t.add(l.t)}const MSL=Object.values(MS);const VG={};for(const o of arr){const k=vjL(o.viaje);VG[k]=(VG[k]||0)+1}const sinO=arr.filter(o=>!o.operador).length,sinV=new Set(preview.map(l=>l.t).filter(t=>t&&!arr.some(o=>o.transporte===t))).size;
   $('#prev').innerHTML=`<div class="sum"><div><b>${arr.length}</b><span>Transportes</span></div>${Object.entries(VG).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div><b${k==='Primer viaje'?'':' style="color:var(--warn)"'}>${n}</b><span>${esc(k)}</span></div>`).join('')}<div><b style="color:var(--mut)">${sinV}</b><span>Sin víveres (no se suben)</span></div></div>
+  ${MSL.length?`<div class="card" style="border-color:var(--warn);margin:10px 0"><b style="color:var(--warn)">⚠ ${MSL.length} SKU${MSL.length>1?'s':''} del SAP no ${MSL.length>1?'están':'está'} en la base</b><p class="muted" style="margin:2px 0 6px">No se incluyen en la verificación. Agrégalos para que entren.</p>${MSL.map(x=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;border-top:1px solid var(--line);padding:6px 0"><span><b>${esc(x.m)}</b> ${esc(x.d)}<br><span class="muted">${x.q} u · ${x.t.size} transporte${x.t.size>1?'s':''}</span></span><button data-ms="${esc(x.m)}" style="flex:none">Agregar</button></div>`).join('')}</div>`:''}
   <p class="muted" style="margin:6px 0">${nu} nuevos${up?' · '+up+' se actualizan':''}${sc?' · '+sc+' sin cambios':''}</p>${sinO?`<p class="dang" style="margin:6px 0">${sinO} sin OPL reconocido</p>`:''}
   <div class="row" style="flex-wrap:nowrap"><button class="pri" id="pub" style="flex:1;min-height:56px;font-size:18px" ${nu+up?'':'disabled'}>Confirmar</button><button id="pcan" style="min-height:56px">Cancelar</button></div>`;
   $('#pcan').onclick=()=>{preview=null;vCargar()};
+  document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>edSku(null,MS[b.dataset.ms],showPrev));
 
-  $('#pub')&&($('#pub').onclick=async()=>{$('#pub').disabled=true;let n=0;let u=0;for(const o of arr){const ex=orders[o.transporte];if(ex){if(JSON.stringify(ex.items)===JSON.stringify(o.items))continue;await db.doc('ordenes/'+o.transporte).set({...o,estado:ex.estado,creado:ex.creado||Date.now(),actualizado:Date.now()});u++}else{await db.doc('ordenes/'+o.transporte).set({...o,estado:'pendiente',creado:Date.now()});n++}}preview=null;toast(n+' nuevos'+(u?' · '+u+' actualizados':'')+(n||u?'':' · sin cambios'));vCargar()})}
+  $('#pub')&&($('#pub').onclick=async()=>{const job=[];for(const o of arr){const ex=orders[o.transporte];if(ex){if(JSON.stringify(ex.items)===JSON.stringify(o.items))continue;job.push({o:{...o,estado:ex.estado,creado:ex.creado||Date.now(),actualizado:Date.now()},u:1})}else job.push({o:{...o,estado:'pendiente',creado:Date.now()},u:0})}
+    if(!job.length){toast('Sin cambios');return}$('#pub').disabled=true;$('#pcan').hidden=true;let ok=0,fail=[];
+    const pr=()=>{$('#pub').innerHTML=`Subiendo ${ok+fail.length} de ${job.length}…`;$('#pub').style.background=`linear-gradient(90deg,var(--ok) ${(ok+fail.length)/job.length*100}%,var(--acc) 0)`};pr();
+    const tm=new Promise(r=>setTimeout(()=>r('t'),45000));
+    const all=Promise.all(job.map(j=>db.doc('ordenes/'+j.o.transporte).set(j.o).then(()=>{ok++;pr()},e=>{fail.push(j.o.transporte+': '+(e&&e.message||e));pr()})));
+    const r=await Promise.race([all,tm]);const n=job.filter(j=>!j.u).length,u=job.length-n;
+    if(r==='t'&&ok+fail.length<job.length){$('#prev').innerHTML=`<p class="dang"><b>Conexión lenta:</b> van ${ok} de ${job.length}. No cierres la app, se termina de subir sola cuando mejore la señal.</p>`;await all}
+    if(fail.length){console.error(fail);$('#prev').innerHTML=`<div class="card" style="border-color:var(--bad)"><b class="dang">Se subieron ${ok} de ${job.length}</b><p class="muted">Fallaron ${fail.length}. Vuelve a elegir el archivo y confirma: solo se suben los que faltan.</p></div>`;preview=null;return}
+    preview=null;UPMSG=`<div class="card" style="border-color:var(--ok);margin:12px 0 0"><b style="color:var(--ok);font-size:18px">✓ Subido correctamente</b><p class="muted" style="margin:4px 0 0">${n} nuevos${u?' · '+u+' actualizados':''}. Ya aparecen en todos los celulares.</p></div>`;vCargar();toast('Subido correctamente');try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}})}
 
 let LF={st:'',opl:'',q:''};
 function vLista(m){
@@ -253,7 +264,7 @@ function skuSheet(m,fromScan){const o=orders[cur];const i=itemOf(o,m);if(!i)retu
   <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">contadas${i.ux&&n>=i.ux?' · '+Math.floor(n/i.ux)+' caja(s) completa(s)':''} ${i.extra?'':' · faltan '+Math.max(i.q-n,0)}</p>
   <div class="step"><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="${i.ux||0}" ${i.ux?'':'disabled'}>+1 caja</button>${i.extra?'<button data-set="0">Quitar</button>':`<button data-set="${i.q}">Todo (${i.q})</button>`}</div>
   <div class="row"><input type="number" id="qn" inputmode="numeric" placeholder="Cantidad exacta" style="flex:1"><button id="qs">Fijar</button></div>
-  ${(i.ent||[]).length>1?`<details style="margin-top:12px"><summary class="muted">Detalle por entrega (${i.ent.length})</summary>${i.ent.map(e=>`<div class="muted">Entrega ${esc(e[0])} · cliente ${esc(e[1])} · ${esc(e[2])} u</div>`).join('')}</details>`:''}
+  ${(i.ent||[]).length>1?`<details style="margin-top:12px"><summary class="muted">Detalle por entrega (${i.ent.length})</summary>${i.ent.map(e=>`<div class="muted">Entrega ${esc(e.e??e[0])} · cliente ${esc(e.s??e[1])} · ${esc(e.q??e[2])} u</div>`).join('')}</details>`:''}
   <div class="row" style="margin-top:14px"><button class="pri" id="cl" style="flex:1">Listo</button>${fromScan?'<button id="nx" style="flex:1">Listo y siguiente SKU</button>':''}</div>`);
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setN(i,(counts[m]||0)+ +b.dataset.d,draw));
   $('[data-set]').onclick=()=>setN(i,i.extra?0:i.q,draw);$('#qs').onclick=()=>{const v=parseInt($('#qn').value);if(v>=0)setN(i,v,draw)};$('#cl').onclick=()=>{close();renderWork()};$('#nx')&&($('#nx').onclick=()=>{renderWork();openScan()})};draw()}
@@ -468,7 +479,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210191253';
+const APP_V='20261210191951';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
