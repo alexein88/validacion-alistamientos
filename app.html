@@ -387,16 +387,14 @@ async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();
   <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
    <p id="vst" style="margin:0 0 4px;font-size:14px;opacity:.85">Preparando cámara y lector…</p>
    <div id="vlast" style="font-size:22px;font-weight:800;min-height:30px;line-height:1.2"></div><button id="vunk" hidden style="width:100%;margin-top:6px;background:#ffd27a;color:#111;border:0;font-weight:800"></button>
-   <div class="row" style="margin-top:8px;flex-wrap:nowrap"><button id="mU" style="flex:1">Contar unidades</button><button id="mC" style="flex:1">Contar cajas</button><button id="vund" style="background:#0008;color:#fff;border-color:#fff6">−1 último</button></div><button id="vsku" style="width:100%;margin-top:8px;background:#0008;color:#fff;border-color:#fff6">Sin etiqueta o pegados: elegir SKU y contar</button>
+   
    <button class="pri" id="vver" style="width:100%;min-height:60px;font-size:20px;margin-top:10px">Finalizar</button></div></div>`);
-  const paint=()=>{$('#mU').className=porCaja?'':'pri';$('#mC').className=porCaja?'pri':''};paint();
-  $('#mU').onclick=()=>{porCaja=false;paint()};$('#mC').onclick=()=>{porCaja=true;paint()};
-  $('#vund').onclick=()=>{const h=hist.pop();if(!h)return;counts[h.m]=Math.max(0,(counts[h.m]||0)-h.n);if(h.m.startsWith('x:')&&!counts[h.m])delete counts[h.m];save();LASTM=h.m;updHud()};
-  $('#vx').onclick=()=>{stopScan();renderWork()};$('#vunk').onclick=()=>{stopScan();asignarSheet()};$('#vsku').onclick=()=>{stopScan();const o=orders[cur];sheet(`<h2>¿Qué SKU vas a contar?</h2>${o.items.map(i=>`<button class="cand" data-cs="${esc(i.m)}"><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · ${counts[i.m]||0} / ${i.q}</span></button>`).join('')}<button id="csno" style="width:100%;margin-top:8px">Volver a la cámara</button>`);$('#csno').onclick=()=>{close();openScan()};document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{close();contarSku(b.dataset.cs)})};$('#vver').onclick=()=>{stopScan();renderWork();novedadesSheet()};
+  porCaja=false;
+  $('#vx').onclick=()=>{stopScan();renderWork()};$('#vunk').onclick=()=>{stopScan();asignarSheet()};$('#vver').onclick=()=>{stopScan();renderWork();novedadesSheet()};
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});$('#vid').srcObject=stream}catch(e){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador.';return}
   await getBD();live=true;updHud();if(bdet)bLoop();$('#vst').textContent='Cargando cámara inteligente…';
   try{await getOCR()}catch(e){if(!bdet){$('#vst').textContent='No se pudo cargar el lector. Revisa internet.';return}}
-  await loadRefs(o);if(!live)return;$('#vst').textContent=(REF.length?'Con fotos de '+new Set(REF.map(r=>r.m)).size+' SKUs. ':'')+''+'Apunta al frente de cada producto (nombre visible). Cada producto detectado suma 1.'+'';loop()}
+  await loadRefs(o);if(!live)return;$('#vst').textContent=(REF.length?'Con fotos de '+new Set(REF.map(r=>r.m)).size+' SKUs. ':'')+''+'Acércate a cada producto (a 30-50 cm) con el nombre visible. Lo que no detecte lo cuentas a mano al finalizar.'+'';loop()}
 let MZ=null;
 async function contarSku(m){const o=orders[cur];const i=itemOf(o,m);if(!i)return;if(!seen[cur])seen[cur]=new Set();hist=[];porCaja=false;
   document.getElementById('full')?.remove();
@@ -547,7 +545,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210195643';
+const APP_V='20261210200159';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
