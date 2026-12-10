@@ -116,7 +116,7 @@ function buildOrders(lines,soloBase){
 /* ---------- vistas ---------- */
 function nAl(o){const g=Object.values(orders).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort();const i=g.indexOf(o.transporte);return i<0?'':`<span class="tag" style="color:var(--ink)">Alistamiento ${i+1}/${g.length}</span> `}
 function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
-function route(){if(PERS&&!ses)return vLogin();let h=(location.hash||'#cargar').slice(1);if(ses){const ok=['cargar'].concat(ses.rol==='A'?['alistar']:['verificar','reporte']);if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
+function route(){if(PERS&&!ses)return vLogin();let h=(location.hash||'#cargar').slice(1);if(ses){const ok=(ses.up?['cargar']:[]).concat(ses.rol==='A'?['alistar']:['verificar','reporte']);if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
 window.addEventListener('hashchange',route);
@@ -140,9 +140,9 @@ function vCargar(){
 function showPrev(){if(!preview)return;const sb=$('#soloBase').checked;if(sb&&!base){$('#prev').innerHTML='<p class="dang">Primero carga la BASE CAJAS o desmarca la casilla.</p>';return}
   const{arr,excl,cerv}=buildOrders(preview,sb);
   $('#prev').innerHTML=`<p class="muted">${arr.length} transportes con víveres · ${cerv} líneas de cerveza ignoradas${sb?' · '+excl+' líneas fuera de BASE CAJAS':''}</p>
-  ${arr.map(o=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:6px 0"><span><b>${esc(o.transporte)}</b> ${esc(o.vehiculo)} · ${o.operador?esc(o.operador):'<b class="dang">sin OPL: elígelo arriba y vuelve a subir</b>'}</span><span class="muted">${o.items.length} SKUs · ${o.items.reduce((s,i)=>s+i.q,0)} u${orders[o.transporte]&&orders[o.transporte].estado!=='pendiente'?' · <b class="dang">ya en proceso, no se reemplaza</b>':''}</span></div>`).join('')}
-  <button class="pri" id="pub" style="margin-top:10px" ${arr.length?'':'disabled'}>Cargar en este teléfono</button>`;
-  $('#pub')&&($('#pub').onclick=async()=>{$('#pub').disabled=true;let n=0;for(const o of arr){const ex=orders[o.transporte];if(ex&&ex.estado!=='pendiente')continue;await db.doc('ordenes/'+o.transporte).set({...o,estado:'pendiente',creado:Date.now()});n++}preview=null;toast(n+' transportes cargados');vCargar()})}
+  ${arr.map(o=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:6px 0"><span><b>${esc(o.transporte)}</b> ${esc(o.vehiculo)} · ${o.operador?esc(o.operador):'<b class="dang">sin OPL: elígelo arriba y vuelve a subir</b>'}</span><span class="muted">${o.items.length} SKUs · ${o.items.reduce((s,i)=>s+i.q,0)} u${!orders[o.transporte]?' · nuevo':JSON.stringify(orders[o.transporte].items)===JSON.stringify(o.items)?' · sin cambios':' · <b style="color:var(--warn)">se actualiza'+(orders[o.transporte].estado!=='pendiente'?' (los conteos hechos se conservan)':'')+'</b>'}</span></div>`).join('')}
+  <button class="pri" id="pub" style="margin-top:10px" ${arr.length?'':'disabled'}>${SHARED?'Subir / actualizar para todos':'Cargar en este teléfono'}</button>`;
+  $('#pub')&&($('#pub').onclick=async()=>{$('#pub').disabled=true;let n=0;let u=0;for(const o of arr){const ex=orders[o.transporte];if(ex){if(JSON.stringify(ex.items)===JSON.stringify(o.items))continue;await db.doc('ordenes/'+o.transporte).set({...o,estado:ex.estado,creado:ex.creado||Date.now(),actualizado:Date.now()});u++}else{await db.doc('ordenes/'+o.transporte).set({...o,estado:'pendiente',creado:Date.now()});n++}}preview=null;toast(n+' nuevos'+(u?' · '+u+' actualizados':'')+(n||u?'':' · sin cambios'));vCargar()})}
 
 function vLista(m){
   const ok=m==='A'?['pendiente','alistando','alistado']:['pendiente','alistado','verificando'];
@@ -343,7 +343,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210174407';
+const APP_V='20261210174921';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
