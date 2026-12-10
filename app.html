@@ -141,7 +141,7 @@ function buildOrders(lines,soloBase){
 
 /* ---------- vistas ---------- */
 function nAl(o){const g=Object.values(orders).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort();const i=g.indexOf(o.transporte);return i<0?'':`<span class="tag" style="color:var(--ink)">Alistamiento ${i+1}/${g.length}</span> `}
-function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
+function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="vj${vjL(o.viaje)==='VIAJE 1'?'':' v2'}" style="font-size:12px;padding:1px 8px">${esc(vjL(o.viaje))}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
 function route(){if(PERS&&!ses){$('#menuw').hidden=true;$('#rolb').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||(ses?.up?'#inicio':'#cargar')).slice(1);if(ses){const ok=ses.up?['inicio','cargar','fotos','base','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=false;$('#mopts').hidden=!ses.up;$('#mout').hidden=false;$('#rolb').hidden=false;const nw=String(ses.nombre).split(' ').filter(Boolean),rl=ses.rol==='A'?'Auxiliar':'Controlador';$('#uav').textContent=((nw[0]||'?')[0]+((nw[2]||nw[1]||'')[0]||'')).toUpperCase();$('#rolb').innerHTML=`Verificación<b>${rl}</b>`;$('#mwho').hidden=false;$('#mwho').innerHTML=`<b>${esc(ses.nombre)}</b><br><span class="muted">Verificación ${rl}</span>`;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.up?'inicio':ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({inicio:vInicio,fotos:vFotos,base:vBase,cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
@@ -260,7 +260,7 @@ function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   $('#back').onclick=()=>{stopWork();route()};
   const fl=$('#flt');fl.oninput=()=>{const p=fl.selectionStart;renderWork();const n=$('#flt');n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll('.sku').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));document.querySelectorAll('[data-p1]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();contarSku(b.dataset.p1)});
-  $('#fin').onclick=finSheet;$('#scan').onclick=openScan;$('#man0').onclick=()=>manual('')}
+  $('#fin').onclick=novedadesSheet;$('#scan').onclick=openScan;$('#man0').onclick=()=>manual('')}
 function skuSheet(m,fromScan){const o=orders[cur];const i=itemOf(o,m);if(!i)return;
   const draw=()=>{const n=counts[m]||0;sheet(`${i.extra?'<p style="background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px">NO CONSTA EN EL PEDIDO · cuenta cuántas hay</p>':''}<b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no está en el pedido':'pedido '+cajas(i.q,i.ux)}${i.ux?' · caja de '+i.ux:''}</span>
   <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">contadas${i.ux&&n>=i.ux?' · '+Math.floor(n/i.ux)+' caja(s) completa(s)':''} ${i.extra?'':' · faltan '+Math.max(i.q-n,0)}</p>
@@ -290,9 +290,21 @@ async function shareTxt(t){try{if(navigator.share)await navigator.share({text:t}
 function finSheet(){const o=orders[cur];const dif=o.items.filter(i=>(counts[i.m]||0)!==i.q);
   sheet(`<h2>Resumen ${mode==='A'?'Verificación Auxiliar':'Verificación Controlador'}</h2><p style="font-size:18px;margin:4px 0"><b>Tiempo de conteo: ${fmtT(Date.now()-tIni())}</b></p>${nov(o,counts).html}
   <div class="row" style="margin-top:14px"><button class="pri" id="ok" style="flex:1;min-height:56px;font-size:18px">Finalizar</button><button id="no" style="min-height:56px">Seguir contando</button></div>`);
-  $('#no').onclick=close;$('#ok').onclick=async()=>{clearTimeout(saveT);saveT=null;const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),fin:Date.now(),act:Date.now()};
-    await db.doc('conteos/'+cur+'_'+mode).set(d);await db.doc('ordenes/'+cur).update({estado:mode==='A'?'alistado':'cerrado'});const t=cur,m=mode;close();stopWork();
-    if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();novSheet(t)}}}
+  $('#no').onclick=close;$('#ok').onclick=doFinal}
+async function doFinal(){clearTimeout(saveT);saveT=null;const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),fin:Date.now(),act:Date.now()};
+    try{await db.doc('conteos/'+cur+'_'+mode).set(d);await db.doc('ordenes/'+cur).update({estado:mode==='A'?'alistado':'cerrado'})}catch(e){toast('No se pudo guardar, revisa la conexión',1);return}const t=cur,m=mode;close();stopWork();
+    if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();novSheet(t)}}
+function novedadesSheet(){const o=orders[cur];const L=[...o.items.filter(i=>(counts[i.m]||0)!==i.q),...extras(counts).map(k=>itemOf(o,k))],okN=o.items.length-o.items.filter(i=>(counts[i.m]||0)!==i.q).length;
+  const st=(i,c)=>i.extra?['NO CONSTA','var(--bad)']:c===i.q?['OK','var(--ok)']:c<i.q?['FALTAN '+(i.q-c),'var(--bad)']:['SOBRAN '+(c-i.q),'var(--warn)'];
+  sheet(`<h2>Novedades</h2><p style="margin:0 0 6px"><b style="color:var(--ok)">✓ ${okN} SKUs completos</b>${L.length?` · <b style="color:var(--bad)">${L.length} por revisar</b>`:''}</p>
+  ${L.length?`<p class="muted" style="margin:0 0 8px">Cuenta a mano estos productos y escribe la cantidad real.</p>`+L.map(i=>{const c=counts[i.m]||0,x=st(i,c);return`<div class="sku" style="cursor:default;border-left:5px solid ${x[1]}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no consta':'pedido <b>'+i.q+'</b>'}</span> <b data-ns="${esc(i.m)}" style="color:${x[1]};font-size:13px">${x[0]}</b></div>
+   <div class="row" style="flex-wrap:nowrap"><button data-r="${esc(i.m)}" data-d="-1" style="min-width:44px">−</button><input type="number" inputmode="numeric" data-q="${esc(i.m)}" value="${c}" style="width:64px;text-align:center;font-size:18px;font-weight:800"><button data-r="${esc(i.m)}" data-d="1" style="min-width:44px">+</button></div></div>`}).join(''):'<p style="font-size:18px">Todo cuadra con el pedido.</p>'}
+  <div class="row" style="margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;flex-wrap:nowrap"><button class="pri" id="nf" style="flex:1;min-height:56px;font-size:18px">Finalizar</button><button id="nc" style="min-height:56px">Volver</button></div>`);
+  const upd=inp=>{const m=inp.dataset.q,i=itemOf(o,m),v=Math.max(0,parseInt(inp.value)||0),x=st(i,v),e=document.querySelector(`[data-ns="${CSS.escape(m)}"]`);e.textContent=x[0];e.style.color=x[1];inp.closest('.sku').style.borderLeftColor=x[1]};
+  document.querySelectorAll('[data-q]').forEach(inp=>{inp.oninput=()=>upd(inp);inp.onfocus=()=>inp.select()});
+  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const inp=document.querySelector(`[data-q="${CSS.escape(b.dataset.r)}"]`);inp.value=Math.max(0,(+inp.value||0)+ +b.dataset.d);upd(inp)});
+  const apply=()=>{document.querySelectorAll('[data-q]').forEach(inp=>{const m=inp.dataset.q,v=Math.max(0,parseInt(inp.value)||0);if(m.startsWith('x:')&&!v)delete counts[m];else counts[m]=v});save()};
+  $('#nc').onclick=()=>{apply();close();renderWork()};$('#nf').onclick=()=>{apply();$('#nf').disabled=true;doFinal()}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
   const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${ad.fin&&ad.inicio?`<p style="font-size:18px;margin:6px 0"><b>⏱ Tiempo de conteo: ${fmtT(ad.fin-ad.inicio)}</b></p>`:''}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}`);
   $('#nq')&&($('#nq').onclick=()=>qrSheet(t))}
@@ -380,7 +392,7 @@ async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();
   const paint=()=>{$('#mU').className=porCaja?'':'pri';$('#mC').className=porCaja?'pri':''};paint();
   $('#mU').onclick=()=>{porCaja=false;paint()};$('#mC').onclick=()=>{porCaja=true;paint()};
   $('#vund').onclick=()=>{const h=hist.pop();if(!h)return;counts[h.m]=Math.max(0,(counts[h.m]||0)-h.n);if(h.m.startsWith('x:')&&!counts[h.m])delete counts[h.m];save();LASTM=h.m;updHud()};
-  $('#vx').onclick=()=>{stopScan();renderWork()};$('#vunk').onclick=()=>{stopScan();asignarSheet()};$('#vsku').onclick=()=>{stopScan();const o=orders[cur];sheet(`<h2>¿Qué SKU vas a contar?</h2>${o.items.map(i=>`<button class="cand" data-cs="${esc(i.m)}"><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · ${counts[i.m]||0} / ${i.q}</span></button>`).join('')}<button id="csno" style="width:100%;margin-top:8px">Volver a la cámara</button>`);$('#csno').onclick=()=>{close();openScan()};document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{close();contarSku(b.dataset.cs)})};$('#vver').onclick=()=>{stopScan();renderWork();finSheet()};
+  $('#vx').onclick=()=>{stopScan();renderWork()};$('#vunk').onclick=()=>{stopScan();asignarSheet()};$('#vsku').onclick=()=>{stopScan();const o=orders[cur];sheet(`<h2>¿Qué SKU vas a contar?</h2>${o.items.map(i=>`<button class="cand" data-cs="${esc(i.m)}"><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · ${counts[i.m]||0} / ${i.q}</span></button>`).join('')}<button id="csno" style="width:100%;margin-top:8px">Volver a la cámara</button>`);$('#csno').onclick=()=>{close();openScan()};document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{close();contarSku(b.dataset.cs)})};$('#vver').onclick=()=>{stopScan();renderWork();novedadesSheet()};
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});$('#vid').srcObject=stream}catch(e){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador.';return}
   await getBD();live=true;updHud();if(bdet)bLoop();$('#vst').textContent='Cargando cámara inteligente…';
   try{await getOCR()}catch(e){if(!bdet){$('#vst').textContent='No se pudo cargar el lector. Revisa internet.';return}}
@@ -535,7 +547,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210194719';
+const APP_V='20261210195643';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
