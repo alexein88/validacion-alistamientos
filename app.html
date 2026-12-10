@@ -57,6 +57,22 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;b
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .res-ok{color:var(--ok);font-weight:700}.res-bad{color:var(--bad);font-weight:700}
 img.ph{max-width:120px;border-radius:10px;float:right;margin-left:10px}
+header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
+.brand svg{width:36px;height:36px;flex:none}h1{font-size:18px}
+.uchip{background:#ffffff14;color:#fff;border:1px solid #ffffff40;border-radius:99px;padding:4px 12px 4px 4px;gap:8px;min-height:46px;white-space:nowrap}
+#uav{width:36px;height:36px;border-radius:50%;background:#2fd47a;color:#0f1f4a;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+#rolb{font-size:12px;line-height:1.15;text-align:left}#rolb b{display:block;font-size:14px}
+.menu{position:absolute;z-index:8;right:0;top:54px;width:min(290px,92vw);padding:8px;box-shadow:0 12px 32px #0005;color:var(--ink)}
+.menu a{text-decoration:none}.menu a,.menu button{width:100%;justify-content:flex-start;margin:3px 0}.menu .who{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.kp3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}.kp3 button{flex-direction:column;align-items:flex-start;gap:0;padding:10px 12px;border-radius:12px;text-align:left;min-height:70px}
+.kp3 b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.kp3 span{font-size:12px;color:var(--mut);font-weight:600}.kp3 .on{outline:2px solid var(--acc2);outline-offset:-2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:8px 0}.chips button{flex:none;min-height:36px;padding:4px 14px;border-radius:99px;font-size:14px}.chips .on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tc{position:relative;padding:14px 14px 14px 18px;overflow:hidden;transition:transform .1s}.tc:active{transform:scale(.99)}.tc::before{content:'';position:absolute;inset:0 auto 0 0;width:6px;background:var(--st)}
+.tc .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.tc .tr{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--st) 16%,transparent);color:var(--st);white-space:nowrap}
+.tc .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.tc .meta div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}.tc .meta small{display:block;font-size:11px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.4px}.tc .meta b{font-size:15px;font-variant-numeric:tabular-nums}
+.empty{text-align:center;padding:40px 16px;color:var(--mut)}.empty svg{opacity:.5;margin-bottom:8px}.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+@media(max-width:430px){.brand small{display:none}h1{font-size:15px}.hd{gap:8px}.brand{gap:8px}.brand svg{width:32px;height:32px}.uchip{padding-right:8px;gap:6px}#uav{width:32px;height:32px;font-size:13px}#rolb{font-size:11px}#rolb b{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -66,7 +82,7 @@ img.ph{max-width:120px;border-radius:10px;float:right;margin-left:10px}
 <header><div class="hd">
 <div class="brand"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#1d2bd8"/><path d="M10 18l14-7 14 7v14l-14 7-14-7z" fill="#fff"/><path d="M10 18l14 7 14-7M24 25v14" stroke="#1d2bd8" stroke-width="2.4" fill="none"/><path d="M17 31l4 4 9-10" stroke="#2fd47a" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div><h1>Validación de Alistamientos</h1><small>Control de despacho · Doble verificación</small></div></div>
-<div class="row" style="flex-wrap:nowrap;gap:8px"><span id="rolb" hidden style="background:#fff2;border:1px solid #fff5;border-radius:10px;padding:4px 10px;font-size:13px;line-height:1.25;text-align:right"></span><div id="menuw" hidden style="position:relative"><button id="menub" style="background:#fff;color:#0f1f4a;border:0">☰ Opciones</button><div id="menul" hidden class="card" style="position:absolute;z-index:8;right:0;color:var(--ink);top:48px;min-width:260px;padding:6px;box-shadow:0 8px 24px #0003"><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#cargar">Subir archivo y fotos</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#alistar">Verificación Auxiliar</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#verificar">Verificación Controlador</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#reporte">Reporte</a></div></div></div></div><nav id="nav" hidden></nav>
+<div id="menuw" hidden style="position:relative"><button id="menub" class="uchip" aria-haspopup="true"><span id="uav">☰</span><span id="rolb" hidden></span></button><div id="menul" hidden class="card menu"><div class="who" id="mwho" hidden></div><div id="mopts"><a class="btn" href="#cargar">Subir archivo y fotos</a><a class="btn" href="#alistar">Verificación Auxiliar</a><a class="btn" href="#verificar">Verificación Controlador</a><a class="btn" href="#reporte">Reporte</a></div><button id="mout" hidden class="dang">Salir</button></div></div></div><nav id="nav" hidden></nav>
 </header>
 <main id="main"><p class="muted">Conectando con la base compartida…</p></main>
 <div class="toast" id="toast"></div>
@@ -118,10 +134,10 @@ function buildOrders(lines,soloBase){
 /* ---------- vistas ---------- */
 function nAl(o){const g=Object.values(orders).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort();const i=g.indexOf(o.transporte);return i<0?'':`<span class="tag" style="color:var(--ink)">Alistamiento ${i+1}/${g.length}</span> `}
 function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
-function route(){if(PERS&&!ses){$('#menuw').hidden=true;$('#rolb').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.up?['cargar','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=!ses.up;$('#rolb').hidden=false;$('#rolb').innerHTML=`<b>${ses.rol==='A'?'Verificación Auxiliar':'Verificación Controlador'}</b><br>${esc(String(ses.nombre).split(' ').slice(0,2).join(' '))}`;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
+function route(){if(PERS&&!ses){$('#menuw').hidden=true;$('#rolb').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.up?['cargar','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=false;$('#mopts').hidden=!ses.up;$('#mout').hidden=false;$('#rolb').hidden=false;const nw=String(ses.nombre).split(' ').filter(Boolean),rl=ses.rol==='A'?'Auxiliar':'Controlador';$('#uav').textContent=((nw[0]||'?')[0]+((nw[2]||nw[1]||'')[0]||'')).toUpperCase();$('#rolb').innerHTML=`Verificación<b>${rl}</b>`;$('#mwho').hidden=false;$('#mwho').innerHTML=`<b>${esc(ses.nombre)}</b><br><span class="muted">Verificación ${rl}</span>`;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
-window.addEventListener('hashchange',route);$('#menub').onclick=e=>{e.stopPropagation();$('#menul').hidden=!$('#menul').hidden};document.addEventListener('click',e=>{if(!e.target.closest('#menuw'))$('#menul').hidden=true});
+window.addEventListener('hashchange',route);$('#mout').onclick=()=>{$('#menul').hidden=true;logout()};$('#menub').onclick=e=>{e.stopPropagation();$('#menul').hidden=!$('#menul').hidden};document.addEventListener('click',e=>{if(!e.target.closest('#menuw'))$('#menul').hidden=true});
 
 function vCargar(){
   const list=Object.values(orders).sort((a,b)=>b.creado-a.creado);
@@ -147,15 +163,36 @@ function showPrev(){if(!preview)return;const sb=$('#soloBase').checked;if(sb&&!b
   <button class="pri" id="pub" style="margin-top:10px" ${arr.length?'':'disabled'}>${SHARED?'Subir / actualizar para todos':'Cargar en este teléfono'}</button>`;
   $('#pub')&&($('#pub').onclick=async()=>{$('#pub').disabled=true;let n=0;let u=0;for(const o of arr){const ex=orders[o.transporte];if(ex){if(JSON.stringify(ex.items)===JSON.stringify(o.items))continue;await db.doc('ordenes/'+o.transporte).set({...o,estado:ex.estado,creado:ex.creado||Date.now(),actualizado:Date.now()});u++}else{await db.doc('ordenes/'+o.transporte).set({...o,estado:'pendiente',creado:Date.now()});n++}}preview=null;toast(n+' nuevos'+(u?' · '+u+' actualizados':'')+(n||u?'':' · sin cambios'));vCargar()})}
 
+let LF={st:'',opl:'',q:''};
 function vLista(m){
   const ok=m==='A'?['pendiente','alistando','alistado']:['pendiente','alistado','verificando'];
-  const list=Object.values(orders).filter(o=>ok.includes(o.estado)).sort((a,b)=>a.transporte.localeCompare(b.transporte));
-  $('#main').innerHTML=`<h2>${m==='A'?'Verificación Auxiliar':'Verificación Controlador'}</h2>
-  ${ses?`<div class="card row" style="justify-content:space-between"><span>Ingresaste como <b>${esc(ses.nombre)}</b></span><button id="salir">Salir</button></div>`:`<label class="muted" for="nom">Tu nombre</label><input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Nombre y apellido">`}
-  <p class="muted" style="margin-top:14px">${m==='A'?'Elige el transporte que alistaste para verificarlo con la cámara.':'Elige el transporte a verificar. Cuenta desde cero; al final escaneas el QR del auxiliar.'}</p>
-  <div class="list">${list.length?list.map(o=>`<div class="card" data-t="${esc(o.transporte)}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(o.transporte)}</b><span class="tag t-${esc(o.estado)}">${esc(m==='A'&&o.estado==='alistado'?'Terminado · ver novedades y QR':ESTADO[o.estado])}</span></div><div style="margin-top:4px">${info(o)}</div></div>`).join(''):'<p class="muted">No hay transportes en esta etapa.</p>'}</div>`;
-  $('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));$('#salir')&&($('#salir').onclick=logout);
-  document.querySelectorAll('[data-t]').forEach(c=>c.onclick=()=>{if(m==='A'&&orders[c.dataset.t].estado==='alistado')return novSheet(c.dataset.t);if(!(ls.get('nombre')||'').trim()){toast('Escribe tu nombre primero',1);$('#nom').focus();return}startWork(c.dataset.t,m)});
+  const all=Object.values(orders).filter(o=>ok.includes(o.estado)).sort((a,b)=>(a.operador||'').localeCompare(b.operador||'')||a.transporte.localeCompare(b.transporte));
+  const grp=o=>m==='A'?(o.estado==='pendiente'?'p':o.estado==='alistando'?'c':'l'):(o.estado==='verificando'?'c':o.estado==='alistado'?'p':'e');
+  const lbl=o=>m==='A'?{p:'Pendiente',c:'En curso',l:'Terminado'}[grp(o)]:{p:'Por verificar',c:'En curso',e:'Esperando auxiliar'}[grp(o)];
+  const col={p:'var(--acc2)',c:'var(--warn)',l:'var(--ok)',e:'var(--mut)'};
+  const K=m==='A'?[['p','Pendientes'],['c','En curso'],['l','Terminados']]:[['p','Por verificar'],['c','En curso'],['e','Esperando']];
+  const ord={p:0,c:1,l:2,e:3};all.sort((a,b)=>ord[grp(a)]-ord[grp(b)]);const opls=[...new Set(all.map(o=>o.operador||'OPL ?'))];
+  if(LF.opl&&!opls.includes(LF.opl))LF.opl='';
+  const cj=o=>{let n=0;for(const i of o.items)if(i.ux>0)n+=Math.floor(i.q/i.ux);return n};
+  const nal=o=>{const g=all.concat(Object.values(orders).filter(x=>!all.includes(x))).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort((a,b)=>a.localeCompare(b));return(g.indexOf(o.transporte)+1)+'/'+g.length};
+  const draw=()=>{const q=norm(LF.q);const L=all.filter(o=>(!LF.st||grp(o)===LF.st)&&(!LF.opl||(o.operador||'OPL ?')===LF.opl)&&(!q||norm(o.transporte+' '+o.vehiculo+' '+(o.operador||'')).includes(q)));
+    $('#tl').innerHTML=L.length?L.map(o=>`<div class="card tc" style="--st:${col[grp(o)]}" data-t="${esc(o.transporte)}" role="button" tabindex="0">
+      <div class="top"><div><div class="tr">${esc(o.vehiculo||o.transporte)}</div><div class="muted">${esc(o.operador||'OPL ?')} · Alist. ${nal(o)} · Viaje ${esc(o.viaje||'1')}</div></div><span class="pill">${lbl(o)}</span></div>
+      <div class="meta"><div><small>Transporte</small><b>${esc(o.transporte)}</b></div><div><small>SKUs</small><b>${o.items.length}</b></div><div><small>Cajas</small><b>${cj(o)}</b></div></div></div>`).join('')
+      :`<div class="empty"><svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16l16-8 16 8v16l-16 8-16-8z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 16l16 8 16-8M24 24v16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>${all.length?'Sin resultados':'Sin transportes pendientes'}</b>${all.length?'Cambia el filtro o la búsqueda.':'Aparecerán aquí cuando se cargue el despacho.'}</div>`;
+    document.querySelectorAll('.kp3 button').forEach(b=>b.classList.toggle('on',b.dataset.k===LF.st));document.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('on',b.dataset.o===LF.opl));
+    document.querySelectorAll('[data-t]').forEach(c=>c.onclick=c.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;if(m==='A'&&orders[c.dataset.t].estado==='alistado')return novSheet(c.dataset.t);if(!(ls.get('nombre')||'').trim()){toast('Escribe tu nombre primero',1);$('#nom')?.focus();return}startWork(c.dataset.t,m)})};
+  $('#main').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Despachos</h2><span class="muted">${new Date().toLocaleDateString('es-EC',{weekday:'short',day:'2-digit',month:'short'})}</span></div>
+  ${ses?'':`<input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Tu nombre" style="margin-top:8px">`}
+  <div class="kp3">${K.map(([k,t])=>`<button data-k="${k}" style="--st:${col[k]}"><b style="color:${col[k]}">${all.filter(o=>grp(o)===k).length}</b><span>${t}</span></button>`).join('')}</div>
+  ${all.length>3?`<input type="search" id="tq" placeholder="Buscar placa o transporte" value="${esc(LF.q)}">`:''}
+  ${opls.length>1?`<div class="chips"><button data-o="">Todos</button>${opls.map(x=>`<button data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
+  <div class="list" id="tl"></div>`;
+  $('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));
+  $('#tq')&&($('#tq').oninput=e=>{LF.q=e.target.value;draw()});
+  document.querySelectorAll('.kp3 button').forEach(b=>b.onclick=()=>{LF.st=LF.st===b.dataset.k?'':b.dataset.k;draw()});
+  document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{LF.opl=b.dataset.o;draw()});
+  draw();
 }
 
 /* ---------- trabajo: alistar / verificar ---------- */
@@ -406,7 +443,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210184701';
+const APP_V='20261210185230';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
