@@ -111,7 +111,7 @@ function buildOrders(lines,soloBase){
   return{arr,excl,cerv}}
 
 /* ---------- vistas ---------- */
-function info(o){return`<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · ${esc(o.responsable)} · ${esc(o.fecha)}${o.entregas!=null?' · '+o.entregas+' entregas · '+o.clientes+' clientes':''}${o.peso?' · '+Math.round(o.peso/1000).toLocaleString('es')+' kg':''} · ${o.items.length} SKUs</span>`}
+function info(o){let cj=0,su=0;for(const i of o.items){if(i.ux>0){cj+=Math.floor(i.q/i.ux);su+=i.q%i.ux}else su+=i.q}return`<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · ${cj?`<b style="color:var(--ink)">${cj} cajas completas</b> + ${su} u sueltas`:'sin cajas completas · '+su+' u'}</span>`}
 function route(){if(PERS&&!ses)return vLogin();let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.rol==='A'?['cargar','alistar']:['cargar','verificar','reporte'];if(!ok.includes(h)){h=ok[1];history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
