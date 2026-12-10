@@ -124,7 +124,7 @@ window.addEventListener('hashchange',route);
 function vCargar(){
   const list=Object.values(orders).sort((a,b)=>b.creado-a.creado);
   $('#main').innerHTML=`<h2>Cargar alistamiento</h2>
-  <p class="muted">Sube el reporte SAP "Alistamiento T3" de Logex o Alvarez (.XLS) que te llegó por correo. Se ignora la cerveza (ZEV1). Cada teléfono (auxiliar y verificador) sube el mismo archivo.</p>
+  <p class="muted">Sube el reporte SAP "Alistamiento T3" de Logex o Alvarez (.XLS) que te llegó por correo. Se ignora la cerveza (ZEV1). ${SHARED?'Lo que subas aparece en todos los celulares.':'Cada teléfono (auxiliar y verificador) sube el mismo archivo.'}</p>
   <div class="card"><b>BASE CAJAS</b> <span class="muted">${Object.keys(base).length} SKUs ${ls.get('baseCajas')?'(subida en este teléfono)':'(incluida en la app)'}</span>
   <div class="row" style="margin-top:8px"><label class="btn">Actualizar BASE CAJAS.xlsx<input type="file" id="fBase" accept=".xlsx,.xls" hidden></label></div></div>
   <div class="card"><b>Reporte SAP</b><div class="row" style="margin-top:8px"><label class="btn pri">Elegir reportes .XLS<input type="file" id="fSap" multiple hidden></label>
@@ -216,8 +216,8 @@ function finSheet(){const o=orders[cur];const dif=o.items.filter(i=>(counts[i.m]
     await db.doc('conteos/'+cur+'_'+mode).set(d);await db.doc('ordenes/'+cur).update({estado:mode==='A'?'alistado':'cerrado'});const t=cur,m=mode;close();stopWork();
     if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();novSheet(t)}}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
-  sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${N.html}<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>`);
-  $('#nq').onclick=()=>qrSheet(t)}
+  sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}`);
+  $('#nq')&&($('#nq').onclick=()=>qrSheet(t))}
 
 /* ---------- video en vivo + lectura de texto (OCR) ---------- */
 const STOP=new Set('con los las del por para de la el en y x un una uni und und u cc ml gr g kg lt paq caja cj'.split(' '));
@@ -261,7 +261,7 @@ async function vReporte(){
   if(!list.length)return;$('#rs').onchange=e=>{repSel=e.target.value;vReporte()};
   const t=repSel;const[a,v]=await Promise.all([db.doc('conteos/'+t+'_A').get(),db.doc('conteos/'+t+'_V').get()]);if(repSel!==t)return;
   const A=a.exists?a.data():null,V=v.exists?v.data():null,o=orders[t];
-  if(!A){const NV=V?nov(o,V.c||{}):null;$('#rep').innerHTML=(NV?`<div class="card"><h2 style="margin:0">Resumen del reconteo</h2><div>${info(o)}</div>${NV.html}</div>`:'')+`<div class="card"><b>Falta el conteo del auxiliar</b><p class="muted">Para comparar con el auxiliar, pídele que abra su transporte terminado y te muestre el QR, o que te envíe el código.</p><div class="row"><button class="pri" id="qrs">Escanear QR del auxiliar</button><button id="qrp">Pegar código</button></div></div>`+(V?'':'<p class="muted">Tú tampoco has verificado este transporte.</p>');$('#qrs').onclick=()=>scanQR(t);$('#qrp').onclick=()=>pasteCode(t);return}
+  if(!A){const NV=V?nov(o,V.c||{}):null;$('#rep').innerHTML=(NV?`<div class="card"><h2 style="margin:0">Resumen del reconteo</h2><div>${info(o)}</div>${NV.html}</div>`:'')+`<div class="card"><b>Falta el conteo del auxiliar</b>${SHARED?'<p class="muted">El auxiliar todavía no termina su revisión.</p>':''}<p class="muted" ${SHARED?'hidden':''}>Para comparar con el auxiliar, pídele que abra su transporte terminado y te muestre el QR, o que te envíe el código.</p><div class="row" ${SHARED?'hidden':''}><button class="pri" id="qrs">Escanear QR del auxiliar</button><button id="qrp">Pegar código</button></div></div>`+(V?'':'<p class="muted">Tú tampoco has verificado este transporte.</p>');$('#qrs').onclick=()=>scanQR(t);$('#qrp').onclick=()=>pasteCode(t);return}
   const rows=o.items.map(i=>{const na=A?.c?.[i.m]??0,nv=V?V.c?.[i.m]??0:null;let r,ok=false;
     if(nv===null)r=na===i.q?'Auxiliar OK (falta verificación final)':na<i.q?`Faltan ${i.q-na} (auxiliar)`:`Sobran ${na-i.q} (auxiliar)`;
     else if(na===i.q&&nv===i.q){r='OK';ok=true}
@@ -340,15 +340,18 @@ function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display
     catch(x){$('#lm').textContent='No se pudo validar. Intenta de nuevo.';$('#lb').disabled=false}}}
 function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
 
+/* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
+const FB={apiKey:'',authDomain:'',projectId:'',appId:''};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210173525';
+const APP_V='20261210173807';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
 /* ---------- arranque ---------- */
 (async()=>{
   try{const r=await fetch('personal.json',{cache:'no-store'});if(r.ok)PERS=await r.json()}catch(e){}
-  db=phoneDB();
+  db=null;if(FB.projectId){try{await loadJS('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','firebase');await loadJS('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js','__x');firebase.initializeApp(FB);db=firebase.firestore();SHARED=true}catch(e){toast('Sin conexión a la base compartida: se usa solo este teléfono',1)}}
+  if(!db)db=phoneDB();
   db.collection('ordenes').onSnapshot(s=>{const n={};s.docs.forEach(d=>{n[d.id||d.data().transporte]={...d.data()}});orders=n;
     if(cur){if(!$('#sheet').classList.contains('on'))renderWork()}else if(!$('#sheet').classList.contains('on'))route()},e=>toast('Error leyendo transportes',1));
   route()})();
