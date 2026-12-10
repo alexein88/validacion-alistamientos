@@ -253,13 +253,13 @@ function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   <div>${info(o)}</div><div class="row" style="justify-content:space-between"><span class="muted">${esc(ses?.nombre||ls.get('nombre'))}</span><b class="tmr" style="font-size:20px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b></div>
   <div class="bar"><i style="width:${q?c/q*100:0}%"></i></div><span class="muted">${c} de ${q} unidades · ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length} SKUs completos</span>
   <input type="search" id="flt" placeholder="Buscar SKU por descripción o código" value="${esc(f)}" style="margin:12px 0">
-  <div>${items.map(i=>{const n=counts[i.m]||0;return`<div class="sku ${n===i.q?'ok':n>i.q?'over':''}" data-m="${esc(i.m)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${cajas(i.q,i.ux)}</span></div><div class="q"><button class="p1" data-p1="${esc(i.m)}">+1</button> ${n}/${i.q}<br><small style="font-size:12px;color:${n===i.q?'var(--ok)':n>i.q?'var(--bad)':'var(--mut)'}">${n===i.q?'COMPLETO':n>i.q?'SOBRAN '+(n-i.q):n?'FALTAN '+(i.q-n):'PENDIENTE'}</small></div></div>`}).join('')}</div>
+  <div>${items.map(i=>{const n=counts[i.m]||0;return`<div class="sku ${n===i.q?'ok':n>i.q?'over':''}" data-m="${esc(i.m)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${cajas(i.q,i.ux)}</span></div><div class="q"><button class="p1" data-p1="${esc(i.m)}" aria-label="Contar con cámara">📷 Contar</button> ${n}/${i.q}<br><small style="font-size:12px;color:${n===i.q?'var(--ok)':n>i.q?'var(--bad)':'var(--mut)'}">${n===i.q?'COMPLETO':n>i.q?'SOBRAN '+(n-i.q):n?'FALTAN '+(i.q-n):'PENDIENTE'}</small></div></div>`}).join('')}</div>
   ${extras(counts).length?`<h3 style="margin:18px 0 4px;color:var(--bad)">No constan en el pedido</h3>${extras(counts).map(k=>{const i=itemOf(o,k);return`<div class="sku over" data-m="${esc(k)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code)} · NO CONSTA</span></div><div class="q">${counts[k]}<br><small style="font-size:12px;color:var(--bad)">NO CONSTA</small></div></div>`}).join('')}`:''}
   <button class="pri" id="fin" style="width:100%;margin-top:16px">Finalizar</button>
   <div class="scanbar"><button class="btn pri" id="scan">Escanear con cámara</button><button class="btn" id="man0" style="flex:0 1 auto">Buscar</button></div>`;
   $('#back').onclick=()=>{stopWork();route()};
   const fl=$('#flt');fl.oninput=()=>{const p=fl.selectionStart;renderWork();const n=$('#flt');n.focus();n.setSelectionRange(p,p)};
-  document.querySelectorAll('.sku').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));document.querySelectorAll('[data-p1]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const m=b.dataset.p1;counts[m]=(counts[m]||0)+1;if(!seen[cur])seen[cur]=new Set();seen[cur].add(m);hist.push({m,n:1});save();renderWork()});
+  document.querySelectorAll('.sku').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));document.querySelectorAll('[data-p1]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();contarSku(b.dataset.p1)});
   $('#fin').onclick=finSheet;$('#scan').onclick=openScan;$('#man0').onclick=()=>manual('')}
 function skuSheet(m,fromScan){const o=orders[cur];const i=itemOf(o,m);if(!i)return;
   const draw=()=>{const n=counts[m]||0;sheet(`${i.extra?'<p style="background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px">NO CONSTA EN EL PEDIDO · cuenta cuántas hay</p>':''}<b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no está en el pedido':'pedido '+cajas(i.q,i.ux)}${i.ux?' · caja de '+i.ux:''}</span>
@@ -385,6 +385,32 @@ async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();
   await getBD();live=true;updHud();if(bdet)bLoop();$('#vst').textContent='Cargando cámara inteligente…';
   try{await getOCR()}catch(e){if(!bdet){$('#vst').textContent='No se pudo cargar el lector. Revisa internet.';return}}
   await loadRefs(o);if(!live)return;$('#vst').textContent=(REF.length?'Con fotos de '+new Set(REF.map(r=>r.m)).size+' SKUs. ':'')+''+'Apunta al frente de cada producto (nombre visible). Cada producto detectado suma 1.'+'';loop()}
+let MZ=null;
+async function contarSku(m){const o=orders[cur];const i=itemOf(o,m);if(!i)return;if(!seen[cur])seen[cur]=new Set();hist=[];porCaja=false;
+  document.getElementById('full')?.remove();
+  document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
+  <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+  <div id="zone" style="position:absolute;left:15%;right:15%;top:30%;height:32%;border:4px dashed #ffffffaa;border-radius:18px;transition:border-color .15s,background .15s"></div>
+  <div style="position:absolute;inset:0 0 auto 0;padding:calc(10px + env(safe-area-inset-top)) 14px 14px;background:linear-gradient(#000e,#0000)">
+   <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-size:12px;opacity:.7;font-weight:700">CONTANDO</div><div style="font-size:18px;font-weight:800;line-height:1.2">${esc(i.d)}</div><div class="muted" style="color:#fffa">${esc(i.code||i.m)}</div></div><button id="zx" style="background:#0008;color:#fff;border-color:#fff6;flex:none">Listo</button></div>
+   <div style="display:flex;align-items:center;gap:12px;margin-top:6px"><span id="zc" style="font-size:56px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1"></span><span id="zs" style="border-radius:99px;padding:4px 12px;font-weight:800;color:#111"></span></div></div>
+  <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
+   <p id="zst" style="margin:0 0 8px;font-size:14px;opacity:.9">Abriendo cámara…</p>
+   <div class="row" style="flex-wrap:nowrap"><button id="zU" style="flex:1">Unidades</button><button id="zC" style="flex:1" ${i.ux?'':'disabled'}>Cajas${i.ux?' ('+i.ux+')':''}</button></div>
+   <div class="row" style="flex-wrap:nowrap;margin-top:8px"><button id="zm" style="flex:1;min-height:56px;font-size:22px;background:#0008;color:#fff;border-color:#fff6">−1</button><button id="zp" class="pri" style="flex:2;min-height:56px;font-size:22px">+1</button></div></div></div>`);
+  const paint=()=>{const c=counts[m]||0,st=i.extra?['NO CONSTA','#ff8a80']:c===i.q?['COMPLETO','#7CFFB2']:c<i.q?['FALTAN '+(i.q-c),'#ffd27a']:['SOBRAN '+(c-i.q),'#ff8a80'];$('#zc').textContent=c+(i.extra?'':' / '+i.q);$('#zs').textContent=st[0];$('#zs').style.background=st[1];$('#zU').className=porCaja?'':'pri';$('#zC').className=porCaja?'pri':''};
+  const add=n=>{counts[m]=Math.max(0,(counts[m]||0)+n);seen[cur].add(m);save();paint();const z=$('#zone');if(z&&n>0){z.style.background='#2fd47a55';setTimeout(()=>{if($('#zone'))$('#zone').style.background=''},250)}};
+  paint();$('#zU').onclick=()=>{porCaja=false;paint()};$('#zC').onclick=()=>{porCaja=true;paint()};
+  $('#zp').onclick=()=>add(porCaja&&i.ux?i.ux:1);$('#zm').onclick=()=>add(-(porCaja&&i.ux?i.ux:1));$('#zx').onclick=()=>{stopScan();renderWork()};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});$('#vid').srcObject=stream}catch(e){$('#zst').textContent='No se pudo abrir la cámara. Usa +1.';return}
+  live=true;MZ={bg:null,n:0,st:0,on:0,off:0};$('#zst').textContent='Sostén el celular quieto y pasa cada unidad por el recuadro.';
+  const cv=document.createElement('canvas');cv.width=64;cv.height=40;const g=cv.getContext('2d',{willReadFrequently:true});
+  const tick=()=>{const v=$('#vid');if(!live||!v)return;if(v.videoWidth){const W=v.videoWidth,H=v.videoHeight;g.drawImage(v,W*.15,H*.3,W*.7,H*.32,0,0,64,40);const d=g.getImageData(0,0,64,40).data,N=64*40,cur=new Float32Array(N);let mean=0;
+    for(let k=0;k<N;k++){cur[k]=d[k*4]*.3+d[k*4+1]*.59+d[k*4+2]*.11;mean+=cur[k]}mean/=N;for(let k=0;k<N;k++)cur[k]-=mean;
+    if(!MZ.bg||MZ.n<8){MZ.bg=MZ.bg?MZ.bg.map((x,k)=>x*.7+cur[k]*.3):cur;MZ.n++}else{let ch=0;for(let k=0;k<N;k++)if(Math.abs(cur[k]-MZ.bg[k])>28)ch++;const f=ch/N,z=$('#zone');
+      if(!MZ.st){if(f>.14){if(++MZ.on>=2){MZ.st=1;MZ.off=0;z.style.borderColor='#2fd47a'}}else{MZ.on=0;for(let k=0;k<N;k++)MZ.bg[k]=MZ.bg[k]*.92+cur[k]*.08}}
+      else{if(f<.06){if(++MZ.off>=3){MZ.st=0;MZ.on=0;z.style.borderColor='#ffffffaa';add(porCaja&&i.ux?i.ux:1)}}else{MZ.off=0;if(++MZ.on>90){MZ.bg=cur;MZ.st=0;MZ.on=0;z.style.borderColor='#ffffffaa'}}}}}
+    if(live)setTimeout(tick,66)};tick()}
 function stopScan(){live=false;BOX=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.getElementById('full')?.remove()}
 async function loop(){const v=$('#vid');if(!live||!v)return;
   if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.05,sy=v.videoHeight*.1,sw=v.videoWidth*.9,sh=v.videoHeight*.8,k=Math.min(1,800/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
@@ -509,7 +535,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210194308';
+const APP_V='20261210194631';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
