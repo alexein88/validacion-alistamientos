@@ -157,7 +157,7 @@ function vLista(m){
 
 /* ---------- trabajo: alistar / verificar ---------- */
 let unsubC=null;
-async function startWork(t,m){cur=t;mode=m;counts={};cdoc=null;
+async function startWork(t,m){cur=t;mode=m;counts={};cdoc=null;t0=Date.now();
   const o=orders[t];const st=m==='A'?'alistando':'verificando';if(o.estado!==st)await db.doc('ordenes/'+t).update({estado:st});
   unsubC=db.doc('conteos/'+t+'_'+m).onSnapshot(s=>{if(s.exists){cdoc={...s.data()};if(!saveT)counts={...(cdoc.c||{})}}else if(!s.metadata?.fromCache&&!cdoc){cdoc={c:{},quien:ls.get('nombre'),inicio:Date.now()};}renderWork()},e=>toast('Error de conexión',1));
   renderWork()}
@@ -172,7 +172,7 @@ function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   const items=o.items.filter(i=>!f||norm(i.d+' '+i.m).includes(norm(f)));
   $('#main').innerHTML=`<button id="back">← Volver</button>
   <h2 style="margin-top:12px">${mode==='A'?'Verificación auxiliar':'Verificación final'} ${esc(o.transporte)}</h2>
-  <div>${info(o)}</div><span class="muted">${esc(ses?.nombre||ls.get('nombre'))}</span>
+  <div>${info(o)}</div><div class="row" style="justify-content:space-between"><span class="muted">${esc(ses?.nombre||ls.get('nombre'))}</span><b class="tmr" style="font-size:20px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b></div>
   <div class="bar"><i style="width:${q?c/q*100:0}%"></i></div><span class="muted">${c} de ${q} unidades · ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length} SKUs completos</span>
   <input type="search" id="flt" placeholder="Buscar SKU por descripción o código" value="${esc(f)}" style="margin:12px 0">
   <div>${items.map(i=>{const n=counts[i.m]||0;return`<div class="sku ${n===i.q?'ok':n>i.q?'over':''}" data-m="${esc(i.m)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${cajas(i.q,i.ux)}</span></div><div class="q">${n}/${i.q}<br><small style="font-size:12px;color:${n===i.q?'var(--ok)':n>i.q?'var(--bad)':'var(--mut)'}">${n===i.q?'COMPLETO':n>i.q?'SOBRAN '+(n-i.q):n?'FALTAN '+(i.q-n):'PENDIENTE'}</small></div></div>`}).join('')}</div>
@@ -210,13 +210,13 @@ function nov(o,c){const ok=[],f=[],sb=[],nc=[];for(const i of o.items){const n=c
   return{html,n:f.length+sb.length+nc.length}}
 async function shareTxt(t){try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Copiado')}}catch(e){}}
 function finSheet(){const o=orders[cur];const dif=o.items.filter(i=>(counts[i.m]||0)!==i.q);
-  sheet(`<h2>Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</h2>${nov(o,counts).html}
+  sheet(`<h2>Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</h2><p style="font-size:18px;margin:4px 0"><b>Tiempo de conteo: ${fmtT(Date.now()-tIni())}</b></p>${nov(o,counts).html}
   <div class="row" style="margin-top:14px"><button class="pri" id="ok">Confirmar y cerrar</button><button id="no">Seguir contando</button></div>`);
   $('#no').onclick=close;$('#ok').onclick=async()=>{clearTimeout(saveT);saveT=null;const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),fin:Date.now(),act:Date.now()};
     await db.doc('conteos/'+cur+'_'+mode).set(d);await db.doc('ordenes/'+cur).update({estado:mode==='A'?'alistado':'cerrado'});const t=cur,m=mode;close();stopWork();
     if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();novSheet(t)}}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
-  sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}`);
+  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${ad.fin&&ad.inicio?`<p style="font-size:18px;margin:6px 0"><b>⏱ Tiempo de conteo: ${fmtT(ad.fin-ad.inicio)}</b></p>`:''}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}`);
   $('#nq')&&($('#nq').onclick=()=>qrSheet(t))}
 
 /* ---------- video en vivo + lectura de texto (OCR) ---------- */
@@ -227,23 +227,45 @@ function match(text,items){const ot=toks(text);if(!ot.length)return[];const os=n
   return items.map(i=>{const dt=[...new Set(toks(i.d))];let w=0,h=0;for(const t of dt){const k=t.length;w+=k;if(os.has(t)||ot.some(o=>(k>=5&&lev1(o,t))||(k>=5&&o.length>=4&&(t.startsWith(o)||o.startsWith(t)))))h+=k}return{i,s:w?h/w:0}}).filter(x=>x.s>=.3).sort((a,b)=>b.s-a.s)}
 let ocr=null,stream=null,live=false,acc={},lastTxt='';
 async function getOCR(){if(ocr)return ocr;if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)});ocr=await Tesseract.createWorker('spa');return ocr}
-async function openScan(){const o=orders[cur];
-  sheet(`<div style="position:relative"><video id="vid" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000;max-height:46vh;object-fit:cover"></video><div style="position:absolute;inset:18% 8%;border:3px solid #fff8;border-radius:12px;pointer-events:none"></div></div>
-  <p class="muted" id="vst" style="margin:8px 0">Preparando cámara y lector…</p><div id="vc"></div>
-  <div class="row" style="margin-top:8px"><button id="vman">Buscar a mano</button><button id="vx">Cerrar cámara</button></div>`);
-  $('#vx').onclick=()=>{stopScan();close();renderWork()};$('#vman').onclick=()=>{stopScan();manual(lastTxt?toks(lastTxt).slice(0,3).join(' '):'')};
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});$('#vid').srcObject=stream}catch(e){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador.';return}
+let seen={},lastSeen='',t0=0;
+const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const tIni=()=>cdoc?.inicio||t0||Date.now();
+setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni());document.querySelectorAll('.tmr').forEach(e=>e.textContent=v)},1000);
+async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';
+  document.getElementById('full')?.remove();
+  document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
+  <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+  <div style="position:absolute;inset:0 0 auto 0;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#000c,#0000);display:flex;justify-content:space-between;align-items:center;gap:8px">
+   <div><b id="vcnt" style="font-size:18px">Detectados 0 de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6">Cerrar</button></div>
+  <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
+   <p id="vst" style="margin:0 0 4px;font-size:14px;opacity:.85">Preparando cámara y lector…</p>
+   <div id="vlast" style="font-size:22px;font-weight:800;min-height:30px;line-height:1.2"></div>
+   <button class="pri" id="vver" style="width:100%;min-height:60px;font-size:20px;margin-top:10px">Verificar</button></div></div>`);
+  $('#vx').onclick=()=>{stopScan();renderWork()};$('#vver').onclick=()=>{stopScan();reviewSheet()};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});$('#vid').srcObject=stream}catch(e){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador.';return}
   try{await getOCR()}catch(e){$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet.';return}
-  live=true;acc={};$('#vst').textContent='Apunta a la descripción del empaque dentro del recuadro.';loop()}
-function stopScan(){live=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-async function loop(){const v=$('#vid');if(!live||!v)return stopScan();
-  if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.08,sy=v.videoHeight*.18,sw=v.videoWidth*.84,sh=v.videoHeight*.64,k=Math.min(1,1000/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
-    try{const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,3),mx=match(lastTxt,BX.l).slice(0,2).map(x=>({...x,s:x.s*.85}));for(const x of [...mo,...mx])acc[x.i.m]=(acc[x.i.m]||0)+x.s;showCands()}catch(e){}}
-  if(live)setTimeout(loop,250)}
-function showCands(){const o=orders[cur];const box=$('#vc');if(!box)return;const top=Object.entries(acc).filter(e=>e[1]>=.35).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,s])=>({i:itemOf(o,m),s})).filter(x=>x.i);
-  $('#vst').textContent=top.length?'Toca el SKU correcto:':'Leyendo… '+(toks(lastTxt).slice(0,6).join(' ')||'acerca el texto');
-  box.innerHTML=top.map((x,n)=>`<button class="cand ${n?'':'pri'}" data-m="${esc(x.i.m)}"><b style="font-size:18px">${esc(x.i.d)}</b><br><small>${x.i.extra?'<b>NO CONSTA EN EL PEDIDO</b> · '+esc(x.i.code):esc(x.i.m)+' · llevas '+(counts[x.i.m]||0)+'/'+x.i.q}</small></button>`).join('');
-  box.querySelectorAll('.cand').forEach(b=>b.onclick=()=>{stopScan();skuSheet(b.dataset.m,true)})}
+  live=true;$('#vst').textContent='Pasa la cámara despacio por todo el alistamiento, apuntando a la descripción de cada producto.';loop()}
+function stopScan(){live=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.getElementById('full')?.remove()}
+async function loop(){const v=$('#vid');if(!live||!v)return;
+  if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.05,sy=v.videoHeight*.1,sw=v.videoWidth*.9,sh=v.videoHeight*.8,k=Math.min(1,1100/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
+    try{const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;
+      if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,3),mx=match(lastTxt,BX.l).slice(0,1).map(x=>({...x,s:x.s*.8}));
+      for(const x of [...mo,...mx])acc[x.i.m]=(acc[x.i.m]||0)+x.s;
+      for(const [m,sc] of Object.entries(acc))if(sc>=.6&&!seen[cur].has(m)){seen[cur].add(m);const i=itemOf(o,m);lastSeen=(i.extra?'NO CONSTA: ':'✓ ')+i.d;try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
+      const n=o.items.filter(i=>seen[cur].has(i.m)).length;if($('#vcnt'))$('#vcnt').textContent=`Detectados ${n} de ${o.items.length}`;
+      if($('#vlast')){$('#vlast').textContent=lastSeen;$('#vlast').style.color=lastSeen.startsWith('NO')?'#ff8a80':'#7CFFB2'}}catch(e){}}
+  if(live)setTimeout(loop,150)}
+function reviewSheet(){const o=orders[cur];const S=seen[cur]||new Set();
+  const q={};for(const i of o.items)q[i.m]=counts[i.m]!=null?counts[i.m]:(S.has(i.m)?i.q:0);
+  const ex=[...new Set([...S].filter(m=>m.startsWith('x:')).concat(extras(counts)))];for(const m of ex)q[m]=counts[m]||1;
+  const row=(i,isx)=>`<div class="sku" style="cursor:default;border-left:5px solid ${isx?'var(--bad)':S.has(i.m)||counts[i.m]?'var(--ok)':'var(--mut)'}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${isx?'NO CONSTA en el pedido':'pedido '+i.q+(S.has(i.m)?' · detectado':' · no detectado')}</span></div>
+   <div class="row" style="flex-wrap:nowrap"><button data-r="${esc(i.m)}" data-d="-1" style="min-width:44px">−</button><input type="number" inputmode="numeric" data-q="${esc(i.m)}" value="${q[i.m]}" style="width:64px;text-align:center"><button data-r="${esc(i.m)}" data-d="1" style="min-width:44px">+</button></div></div>`;
+  sheet(`<h2>Verificar cantidades</h2><p class="muted">Lo detectado viene con la cantidad del pedido. Corrige lo que no cuadre y confirma.</p>
+  ${o.items.map(i=>row(i,false)).join('')}${ex.map(m=>row(itemOf(o,m),true)).join('')}
+  <div class="row" style="margin-top:14px"><button class="pri" id="rv" style="flex:1;min-height:56px">Confirmar y ver resumen</button><button id="ra">Seguir escaneando</button></div>`);
+  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const inp=document.querySelector(`[data-q="${CSS.escape(b.dataset.r)}"]`);inp.value=Math.max(0,(+inp.value||0)+ +b.dataset.d)});
+  $('#ra').onclick=()=>{close();openScan()};
+  $('#rv').onclick=()=>{document.querySelectorAll('[data-q]').forEach(inp=>{const m=inp.dataset.q,v=Math.max(0,parseInt(inp.value)||0);if(m.startsWith('x:')&&!v)delete counts[m];else counts[m]=v});save();close();renderWork();finSheet()}}
 function manual(q){const o=orders[cur];
   const draw=()=>{const t=norm($('#mq').value).split(' ').filter(Boolean);const scr=l=>l.map(i=>{const d=norm(i.d+' '+(i.code||i.m));return{i,s:t.reduce((a,w)=>a+(d.includes(w)?w.length:0),0)}}).filter(x=>!t.length||x.s>0).sort((a,b)=>b.s-a.s);const sc=scr(o.items).slice(0,8);
     let ex=t.length?scr(baseList(o)).slice(0,4):[];const raw=$('#mq').value.trim();if(/^\d{3,8}$/.test(raw)&&!o.items.some(i=>i.m===raw)&&!ex.some(x=>x.i.code===raw))ex.unshift({i:itemOf(o,'x:'+raw)});
@@ -269,10 +291,10 @@ async function vReporte(){
     else r=nv<i.q?`Faltan ${i.q-nv} al despachar`:`Sobran ${nv-i.q} al despachar`;
     return{i,na,nv,r,ok,err:!(nv===null?na===i.q:na===i.q&&nv===i.q)}});
   for(const k of new Set([...extras(A?.c),...extras(V?.c)])){const i=itemOf(o,k),na=A?.c?.[k]||0,nv=V?V.c?.[k]||0:null;rows.push({i:{...i,m:i.code},na,nv,r:`NO CONSTA en el pedido (aux ${na}${nv===null?'':', verif '+nv})`,ok:false,err:true})}
-  const er=rows.filter(x=>x.err).length;const dur=d=>d&&d.fin?Math.round((d.fin-d.inicio)/60000)+' min':'en curso';
+  const er=rows.filter(x=>x.err).length;const dur=d=>d&&d.fin&&d.inicio?fmtT(d.fin-d.inicio):'en curso';
   const NV=nov(o,(V||A).c||{});
   $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Resumen ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${NV.html}</div><div class="kpis" style="margin:14px 0"><div><b>${rows.length}</b><span class="muted">SKUs</span></div><div><b class="${er?'res-bad':'res-ok'}">${er}</b><span class="muted">SKUs con error</span></div><div><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
-  <p class="muted">Auxiliar: ${esc(A?.quien||'—')} (${dur(A)}) · Verificador: ${esc(V?.quien||'—')} (${V?dur(V):'pendiente'})</p>
+  <p style="font-size:17px">⏱ Tiempo de conteo · Auxiliar <b>${esc(A?.quien||'—')}</b>: <b>${dur(A)}</b> · Verificador <b>${esc(V?.quien||'—')}</b>: <b>${V?dur(V):'pendiente'}</b></p>
   <div class="row" style="margin-bottom:8px"><button id="cp">Copiar para Excel</button><label class="row muted"><input type="checkbox" id="soloErr" style="width:22px;height:22px"> Solo errores</label></div>
   <table class="stack"><thead><tr><th>SKU</th><th>Descripción</th><th class="n">Pedido</th><th class="n">Auxiliar</th><th class="n">Verificador</th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table>`;
   const draw=()=>{const se=$('#soloErr').checked;$('#tb').innerHTML=rows.filter(x=>!se||x.err).map(x=>`<tr><td>${esc(x.i.m)}</td><td>${esc(x.i.d)}</td><td class="n">${x.i.q}</td><td class="n">${x.na}</td><td class="n">${x.nv??'—'}</td><td class="${x.err?'res-bad':'res-ok'}">${esc(x.r)}</td></tr>`).join('')};
@@ -343,7 +365,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210174921';
+const APP_V='20261210175125';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
