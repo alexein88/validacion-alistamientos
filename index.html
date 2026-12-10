@@ -159,6 +159,9 @@ async function startWork(t,m){cur=t;mode=m;counts={};cdoc=null;
 function stopWork(){if(unsubC){unsubC();unsubC=null}cur=null;mode=null}
 function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),act:Date.now()};try{await db.doc('conteos/'+cur+'_'+mode).set(d);cdoc=d}catch(e){toast('No se pudo guardar, reintenta',1)}saveT=null},500)}
 function totals(o){let q=0,c=0;for(const i of o.items){q+=i.q;c+=Math.min(counts[i.m]||0,i.q)}return{q,c}}
+function itemOf(o,m){if(String(m).startsWith('x:')){const k=m.slice(2),b=base[k];return{m,code:k,d:b?b.d:'Código '+k,q:0,ux:b?b.ux:0,extra:true}}return o.items.find(x=>x.m===m)}
+function extras(c){return Object.keys(c||{}).filter(k=>k.startsWith('x:')&&c[k]>0)}
+let BX=null;function baseList(o){const inO=new Set(o.items.map(i=>i.m));return Object.entries(base).filter(([k])=>!inO.has(k)).map(([k,v])=>({m:'x:'+k,code:k,d:v.d,q:0,ux:v.ux,extra:true}))}
 function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   const{q,c}=totals(o);const f=$('#flt')?.value||'';
   const items=o.items.filter(i=>!f||norm(i.d+' '+i.m).includes(norm(f)));
@@ -168,42 +171,48 @@ function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   <div class="bar"><i style="width:${q?c/q*100:0}%"></i></div><span class="muted">${c} de ${q} unidades · ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length} SKUs completos</span>
   <input type="search" id="flt" placeholder="Buscar SKU por descripción o código" value="${esc(f)}" style="margin:12px 0">
   <div>${items.map(i=>{const n=counts[i.m]||0;return`<div class="sku ${n===i.q?'ok':n>i.q?'over':''}" data-m="${esc(i.m)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${cajas(i.q,i.ux)}</span></div><div class="q">${n}/${i.q}<br><small style="font-size:12px;color:${n===i.q?'var(--ok)':n>i.q?'var(--bad)':'var(--mut)'}">${n===i.q?'COMPLETO':n>i.q?'SOBRAN '+(n-i.q):n?'FALTAN '+(i.q-n):'PENDIENTE'}</small></div></div>`}).join('')}</div>
+  ${extras(counts).length?`<h3 style="margin:18px 0 4px;color:var(--bad)">No constan en el pedido</h3>${extras(counts).map(k=>{const i=itemOf(o,k);return`<div class="sku over" data-m="${esc(k)}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code)} · NO CONSTA</span></div><div class="q">${counts[k]}<br><small style="font-size:12px;color:var(--bad)">NO CONSTA</small></div></div>`}).join('')}`:''}
   <button class="pri" id="fin" style="width:100%;margin-top:16px">Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</button>
   <div class="scanbar"><button class="btn pri" id="scan">Escanear con cámara</button><button class="btn" id="man0" style="flex:0 1 auto">Buscar</button></div>`;
   $('#back').onclick=()=>{stopWork();route()};
   const fl=$('#flt');fl.oninput=()=>{const p=fl.selectionStart;renderWork();const n=$('#flt');n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll('.sku').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));
   $('#fin').onclick=finSheet;$('#scan').onclick=openScan;$('#man0').onclick=()=>manual('')}
-function skuSheet(m,fromScan){const o=orders[cur];const i=o.items.find(x=>x.m===m);if(!i)return;
-  const draw=()=>{const n=counts[m]||0;sheet(`<b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${i.q} u = ${cajas(i.q,i.ux)}${i.ux?' · '+i.ux+' u por caja':''}</span>
-  <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">${i.ux?cajas(n,i.ux)+' contadas':'unidades contadas'} · faltan ${Math.max(i.q-n,0)}</p>
-  <div class="step"><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="${i.ux||0}" ${i.ux?'':'disabled'}>+1 caja</button><button data-set="${i.q}">Todo (${i.q})</button></div>
+function skuSheet(m,fromScan){const o=orders[cur];const i=itemOf(o,m);if(!i)return;
+  const draw=()=>{const n=counts[m]||0;sheet(`${i.extra?'<p style="background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px">NO CONSTA EN EL PEDIDO · cuenta cuántas hay</p>':''}<b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no está en el pedido':'pedido '+i.q+' u = '+cajas(i.q,i.ux)}${i.ux?' · '+i.ux+' u por caja':''}</span>
+  <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">${i.ux?cajas(n,i.ux)+' contadas':'unidades contadas'} ${i.extra?'':' · faltan '+Math.max(i.q-n,0)}</p>
+  <div class="step"><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="${i.ux||0}" ${i.ux?'':'disabled'}>+1 caja</button>${i.extra?'<button data-set="0">Quitar</button>':`<button data-set="${i.q}">Todo (${i.q})</button>`}</div>
   <div class="row"><input type="number" id="qn" inputmode="numeric" placeholder="Cantidad exacta" style="flex:1"><button id="qs">Fijar</button></div>
   ${(i.ent||[]).length>1?`<details style="margin-top:12px"><summary class="muted">Detalle por entrega (${i.ent.length})</summary>${i.ent.map(e=>`<div class="muted">Entrega ${esc(e[0])} · cliente ${esc(e[1])} · ${esc(e[2])} u</div>`).join('')}</details>`:''}
   <div class="row" style="margin-top:14px"><button class="pri" id="cl" style="flex:1">Listo</button>${fromScan?'<button id="nx" style="flex:1">Listo y siguiente SKU</button>':''}</div>`);
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setN(i,(counts[m]||0)+ +b.dataset.d,draw));
-  $('[data-set]').onclick=()=>setN(i,i.q,draw);$('#qs').onclick=()=>{const v=parseInt($('#qn').value);if(v>=0)setN(i,v,draw)};$('#cl').onclick=()=>{close();renderWork()};$('#nx')&&($('#nx').onclick=()=>{renderWork();openScan()})};draw()}
+  $('[data-set]').onclick=()=>setN(i,i.extra?0:i.q,draw);$('#qs').onclick=()=>{const v=parseInt($('#qn').value);if(v>=0)setN(i,v,draw)};$('#cl').onclick=()=>{close();renderWork()};$('#nx')&&($('#nx').onclick=()=>{renderWork();openScan()})};draw()}
 function setN(i,v,draw){v=Math.max(0,v);const prev=counts[i.m]||0;counts[i.m]=v;save();
-  if(i.ux&&Math.floor(v/i.ux)>Math.floor(prev/i.ux))toast(`Caja completa: ${Math.floor(v/i.ux)} de ${Math.floor(i.q/i.ux)||1} · ${i.d}`);
+  if(i.extra){if(v>prev)toast('Registrado como NO CONSTA: '+v,1);if(!v)delete counts[i.m]}
+  else if(i.ux&&Math.floor(v/i.ux)>Math.floor(prev/i.ux))toast(`Caja completa: ${Math.floor(v/i.ux)} de ${Math.floor(i.q/i.ux)||1} · ${i.d}`);
   else if(v>i.q&&prev<=i.q)toast('Te pasaste del pedido: '+v+' de '+i.q,1);
   else if(v===i.q&&prev!==i.q)toast('SKU completo ✓');
   draw();renderWorkBg()}
 function renderWorkBg(){const s=$('#sheet').classList.contains('on');if(!s)renderWork()}
-function nov(o,c){const f=[],sb=[];for(const i of o.items){const n=c[i.m]||0;if(n<i.q)f.push([i,i.q-n,n]);else if(n>i.q)sb.push([i,n-i.q,n])}
-  const ln=([i,d,n])=>{const fl=n<i.q;return`<div class="sku ${fl?'over':''}" style="cursor:default;${fl?'':'background:light-dark(#fff4e0,#2b2010)'}"><div><b style="font-size:17px">${esc(i.d)}</b><br><span class="muted">Código ${esc(i.m)}</span><br>Pedido <b>${i.q}</b> · Contado <b>${n}</b></div><div class="q" style="color:${fl?'var(--bad)':'var(--warn)'};font-size:24px">${fl?'−':'+'}${d}<br><small style="font-size:12px">${fl?'FALTAN':'SOBRAN'}${i.ux&&d>=i.ux?' · '+cajas(d,i.ux):''}</small></div></div>`};
-  const html=`<h3 style="margin:14px 0 4px;color:var(--bad)">Faltan (${f.length} SKUs · ${f.reduce((a,x)=>a+x[1],0)} u)</h3>${f.map(ln).join('')||'<p class="muted">No falta nada.</p>'}
-  <h3 style="margin:14px 0 4px;color:var(--warn)">Sobran (${sb.length} SKUs · ${sb.reduce((a,x)=>a+x[1],0)} u)</h3>${sb.map(ln).join('')||'<p class="muted">No sobra nada.</p>'}`;
-  const txt=`NOVEDADES transporte ${o.transporte} · Viaje ${o.viaje||1} · ${o.vehiculo}\n`+(f.length?'FALTAN:\n'+f.map(([i,d])=>`- ${i.d} (${i.m}): faltan ${d} u`).join('\n')+'\n':'')+(sb.length?'SOBRAN:\n'+sb.map(([i,d])=>`- ${i.d} (${i.m}): sobran ${d} u`).join('\n'):'')+(f.length||sb.length?'':'Sin novedades: todo cuadra.');
-  return{html,txt,n:f.length+sb.length}}
+function nov(o,c){const ok=[],f=[],sb=[],nc=[];for(const i of o.items){const n=c[i.m]||0;if(n===i.q)ok.push([i,0,n]);else if(n<i.q)f.push([i,i.q-n,n]);else sb.push([i,n-i.q,n])}
+  for(const k of extras(c)){const i=itemOf(o,k);nc.push([i,c[k],c[k]])}
+  const ln=(col,lab,sig)=>([i,d,n])=>`<div class="sku" style="cursor:default;border-left:5px solid ${col}"><div><b style="font-size:17px">${esc(i.d)}</b><br><span class="muted">Código ${esc(i.code||i.m)}</span><br>${i.extra?'Contado <b>'+n+'</b> · no está en el pedido':'Pedido <b>'+i.q+'</b> · Contado <b>'+n+'</b>'}</div><div class="q" style="color:${col};font-size:${d?24:18}px">${d?sig+d:'✓'}<br><small style="font-size:12px">${lab}${i.ux&&d>=i.ux?' · '+cajas(d,i.ux):''}</small></div></div>`;
+  const sec=(t,col,arr,fn,empty,open)=>`<details ${open?'open':''} style="margin-top:12px"><summary style="font-size:18px;font-weight:800;color:${col};cursor:pointer;min-height:44px;display:flex;align-items:center">${t} (${arr.length})</summary>${arr.map(fn).join('')||`<p class="muted">${empty}</p>`}</details>`;
+  const html=`<div class="kpis" style="margin:12px 0"><div><b class="res-ok">${ok.length}</b><span class="muted">Completos</span></div><div><b class="res-bad">${f.length}</b><span class="muted">Faltan</span></div><div><b style="color:var(--warn)">${sb.length}</b><span class="muted">Sobran</span></div><div><b class="res-bad">${nc.length}</b><span class="muted">No constan</span></div></div>`
+   +sec('Faltan','var(--bad)',f,ln('var(--bad)','FALTAN','−'),'No falta nada.',1)
+   +sec('Sobran (de más)','var(--warn)',sb,ln('var(--warn)','SOBRAN','+'),'No sobra nada.',1)
+   +sec('No constan en el pedido','var(--bad)',nc,ln('var(--bad)','NO CONSTA','+'),'Nada fuera del pedido.',1)
+   +sec('Completos','var(--ok)',ok,ln('var(--ok)','COMPLETO',''),'Ningún SKU completo.',0);
+  return{html,n:f.length+sb.length+nc.length}}
 async function shareTxt(t){try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Copiado')}}catch(e){}}
 function finSheet(){const o=orders[cur];const dif=o.items.filter(i=>(counts[i.m]||0)!==i.q);
-  sheet(`<h2>Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</h2>${dif.length?nov(o,counts).html:'<p class="res-ok">Todo cuadra con el pedido. Sin novedades.</p>'}
+  sheet(`<h2>Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</h2>${nov(o,counts).html}
   <div class="row" style="margin-top:14px"><button class="pri" id="ok">Confirmar y cerrar</button><button id="no">Seguir contando</button></div>`);
   $('#no').onclick=close;$('#ok').onclick=async()=>{clearTimeout(saveT);saveT=null;const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),fin:Date.now(),act:Date.now()};
     await db.doc('conteos/'+cur+'_'+mode).set(d);await db.doc('ordenes/'+cur).update({estado:mode==='A'?'alistado':'cerrado'});const t=cur,m=mode;close();stopWork();
     if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();novSheet(t)}}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
-  sheet(`<h2>Novedades ${esc(t)}</h2><div>${info(o)}</div>${N.n?N.html:'<p class="res-ok" style="font-size:18px">Sin novedades: todo cuadra.</p>'}<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>`);
+  sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${N.html}<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>`);
   $('#nq').onclick=()=>qrSheet(t)}
 
 /* ---------- video en vivo + lectura de texto (OCR) ---------- */
@@ -225,17 +234,18 @@ async function openScan(){const o=orders[cur];
 function stopScan(){live=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 async function loop(){const v=$('#vid');if(!live||!v)return stopScan();
   if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.08,sy=v.videoHeight*.18,sw=v.videoWidth*.84,sh=v.videoHeight*.64,k=Math.min(1,1000/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
-    try{const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;for(const x of match(lastTxt,o.items).slice(0,3))acc[x.i.m]=(acc[x.i.m]||0)+x.s;showCands()}catch(e){}}
+    try{const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,3),mx=match(lastTxt,BX.l).slice(0,2).map(x=>({...x,s:x.s*.85}));for(const x of [...mo,...mx])acc[x.i.m]=(acc[x.i.m]||0)+x.s;showCands()}catch(e){}}
   if(live)setTimeout(loop,250)}
-function showCands(){const o=orders[cur];const box=$('#vc');if(!box)return;const top=Object.entries(acc).filter(e=>e[1]>=.35).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,s])=>({i:o.items.find(x=>x.m===m),s})).filter(x=>x.i);
+function showCands(){const o=orders[cur];const box=$('#vc');if(!box)return;const top=Object.entries(acc).filter(e=>e[1]>=.35).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,s])=>({i:itemOf(o,m),s})).filter(x=>x.i);
   $('#vst').textContent=top.length?'Toca el SKU correcto:':'Leyendo… '+(toks(lastTxt).slice(0,6).join(' ')||'acerca el texto');
-  box.innerHTML=top.map((x,n)=>`<button class="cand ${n?'':'pri'}" data-m="${esc(x.i.m)}"><b style="font-size:18px">${esc(x.i.d)}</b><br><small>${esc(x.i.m)} · llevas ${counts[x.i.m]||0}/${x.i.q} · ${cajas(x.i.q,x.i.ux)}</small></button>`).join('');
+  box.innerHTML=top.map((x,n)=>`<button class="cand ${n?'':'pri'}" data-m="${esc(x.i.m)}"><b style="font-size:18px">${esc(x.i.d)}</b><br><small>${x.i.extra?'<b>NO CONSTA EN EL PEDIDO</b> · '+esc(x.i.code):esc(x.i.m)+' · llevas '+(counts[x.i.m]||0)+'/'+x.i.q+' · '+cajas(x.i.q,x.i.ux)}</small></button>`).join('');
   box.querySelectorAll('.cand').forEach(b=>b.onclick=()=>{stopScan();skuSheet(b.dataset.m,true)})}
 function manual(q){const o=orders[cur];
-  const draw=()=>{const t=norm($('#mq').value).split(' ').filter(Boolean);const sc=o.items.map(i=>{const d=norm(i.d+' '+i.m);return{i,s:t.reduce((a,w)=>a+(d.includes(w)?w.length:0),0)}}).filter(x=>!t.length||x.s>0).sort((a,b)=>b.s-a.s).slice(0,8);
-    $('#mr').innerHTML=sc.map(x=>`<button class="cand" data-m="${esc(x.i.m)}"><b>${esc(x.i.d)}</b><br><small>${esc(x.i.m)} · llevas ${counts[x.i.m]||0}/${x.i.q}</small></button>`).join('')||'<p class="muted">Sin coincidencias.</p>';
+  const draw=()=>{const t=norm($('#mq').value).split(' ').filter(Boolean);const scr=l=>l.map(i=>{const d=norm(i.d+' '+(i.code||i.m));return{i,s:t.reduce((a,w)=>a+(d.includes(w)?w.length:0),0)}}).filter(x=>!t.length||x.s>0).sort((a,b)=>b.s-a.s);const sc=scr(o.items).slice(0,8);
+    let ex=t.length?scr(baseList(o)).slice(0,4):[];const raw=$('#mq').value.trim();if(/^\d{3,8}$/.test(raw)&&!o.items.some(i=>i.m===raw)&&!ex.some(x=>x.i.code===raw))ex.unshift({i:itemOf(o,'x:'+raw)});
+    $('#mr').innerHTML=sc.map(x=>`<button class="cand" data-m="${esc(x.i.m)}"><b>${esc(x.i.d)}</b><br><small>${esc(x.i.m)} · llevas ${counts[x.i.m]||0}/${x.i.q}</small></button>`).join('')+(ex.length?`<h3 style="margin:14px 0 4px;color:var(--bad)">¿No está en el pedido? Regístralo:</h3>`+ex.map(x=>`<button class="cand" data-m="${esc(x.i.m)}" style="border-color:var(--bad)"><b>${esc(x.i.d)}</b><br><small>${esc(x.i.code)} · NO CONSTA EN EL PEDIDO</small></button>`).join(''):'')||'<p class="muted">Sin coincidencias. Escribe el código SAP para registrarlo como NO CONSTA.</p>';
     document.querySelectorAll('#mr .cand').forEach(b=>b.onclick=()=>skuSheet(b.dataset.m,true))};
-  sheet(`<h2>Elegir SKU</h2><input type="search" id="mq" value="${esc(q)}" placeholder="Escribe parte de la descripción"><div id="mr"></div><button id="cx" style="margin-top:8px">Cancelar</button>`);
+  sheet(`<h2>Elegir SKU</h2><input type="search" id="mq" value="${esc(q)}" placeholder="Descripción o código SAP"><div id="mr"></div><button id="cx" style="margin-top:8px">Cancelar</button>`);
   $('#mq').oninput=draw;$('#cx').onclick=close;draw()}
 
 /* ---------- reporte ---------- */
@@ -247,16 +257,17 @@ async function vReporte(){
   if(!list.length)return;$('#rs').onchange=e=>{repSel=e.target.value;vReporte()};
   const t=repSel;const[a,v]=await Promise.all([db.doc('conteos/'+t+'_A').get(),db.doc('conteos/'+t+'_V').get()]);if(repSel!==t)return;
   const A=a.exists?a.data():null,V=v.exists?v.data():null,o=orders[t];
-  if(!A){const NV=V?nov(o,V.c||{}):null;$('#rep').innerHTML=(NV?`<div class="card"><h2 style="margin:0">Novedades del reconteo</h2><div>${info(o)}</div>${NV.n?NV.html:'<p class="res-ok" style="font-size:18px">Sin novedades: todo cuadra.</p>'}</div>`:'')+`<div class="card"><b>Falta el conteo del auxiliar</b><p class="muted">Para comparar con el auxiliar, pídele que abra su transporte terminado y te muestre el QR, o que te envíe el código.</p><div class="row"><button class="pri" id="qrs">Escanear QR del auxiliar</button><button id="qrp">Pegar código</button></div></div>`+(V?'':'<p class="muted">Tú tampoco has verificado este transporte.</p>');$('#qrs').onclick=()=>scanQR(t);$('#qrp').onclick=()=>pasteCode(t);return}
+  if(!A){const NV=V?nov(o,V.c||{}):null;$('#rep').innerHTML=(NV?`<div class="card"><h2 style="margin:0">Resumen del reconteo</h2><div>${info(o)}</div>${NV.html}</div>`:'')+`<div class="card"><b>Falta el conteo del auxiliar</b><p class="muted">Para comparar con el auxiliar, pídele que abra su transporte terminado y te muestre el QR, o que te envíe el código.</p><div class="row"><button class="pri" id="qrs">Escanear QR del auxiliar</button><button id="qrp">Pegar código</button></div></div>`+(V?'':'<p class="muted">Tú tampoco has verificado este transporte.</p>');$('#qrs').onclick=()=>scanQR(t);$('#qrp').onclick=()=>pasteCode(t);return}
   const rows=o.items.map(i=>{const na=A?.c?.[i.m]??0,nv=V?V.c?.[i.m]??0:null;let r,ok=false;
     if(nv===null)r=na===i.q?'Auxiliar OK (falta verificación final)':na<i.q?`Faltan ${i.q-na} (auxiliar)`:`Sobran ${na-i.q} (auxiliar)`;
     else if(na===i.q&&nv===i.q){r='OK';ok=true}
     else if(nv===i.q)r=`Auxiliar contó ${na}, verificador corrigió a ${nv}`;
     else r=nv<i.q?`Faltan ${i.q-nv} al despachar`:`Sobran ${nv-i.q} al despachar`;
     return{i,na,nv,r,ok,err:!(nv===null?na===i.q:na===i.q&&nv===i.q)}});
+  for(const k of new Set([...extras(A?.c),...extras(V?.c)])){const i=itemOf(o,k),na=A?.c?.[k]||0,nv=V?V.c?.[k]||0:null;rows.push({i:{...i,m:i.code},na,nv,r:`NO CONSTA en el pedido (aux ${na}${nv===null?'':', verif '+nv})`,ok:false,err:true})}
   const er=rows.filter(x=>x.err).length;const dur=d=>d&&d.fin?Math.round((d.fin-d.inicio)/60000)+' min':'en curso';
   const NV=nov(o,(V||A).c||{});
-  $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Novedades ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${NV.n?NV.html:'<p class="res-ok" style="font-size:18px">Sin novedades: todo cuadra.</p>'}</div><div class="kpis" style="margin:14px 0"><div><b>${rows.length}</b><span class="muted">SKUs</span></div><div><b class="${er?'res-bad':'res-ok'}">${er}</b><span class="muted">SKUs con error</span></div><div><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
+  $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Resumen ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${NV.html}</div><div class="kpis" style="margin:14px 0"><div><b>${rows.length}</b><span class="muted">SKUs</span></div><div><b class="${er?'res-bad':'res-ok'}">${er}</b><span class="muted">SKUs con error</span></div><div><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
   <p class="muted">Auxiliar: ${esc(A?.quien||'—')} (${dur(A)}) · Verificador: ${esc(V?.quien||'—')} (${V?dur(V):'pendiente'})</p>
   <div class="row" style="margin-bottom:8px"><button id="cp">Copiar para Excel</button><label class="row muted"><input type="checkbox" id="soloErr" style="width:22px;height:22px"> Solo errores</label></div>
   <table class="stack"><thead><tr><th>SKU</th><th>Descripción</th><th class="n">Pedido</th><th class="n">Auxiliar</th><th class="n">Verificador</th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table>`;
@@ -278,8 +289,8 @@ function phoneDB(){const subs=new Set();const K='va:';
 
 /* ---------- QR para pasar el conteo del alistador al verificador ---------- */
 function loadJS(src,name){return window[name]?Promise.resolve():new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=j;document.head.appendChild(s)})}
-function encode(t,d){const q=Object.entries(d.c||{}).filter(e=>e[1]).map(e=>e[0]+':'+e[1]).join(',');return['VA1',t,norm(d.quien).slice(0,30),Math.round((d.inicio||0)/1000),Math.round((d.fin||0)/1000),q].join('|')}
-function decodeCode(s){const p=String(s||'').trim().split('|');if(p[0]!=='VA1'||p.length<6)return null;const c={};for(const kv of p[5].split(',').filter(Boolean)){const[k,v]=kv.split(':');c[k]=+v||0}return{t:p[1],d:{c,quien:p[2],inicio:p[3]*1000,fin:p[4]*1000,importado:Date.now()}}}
+function encode(t,d){const q=Object.entries(d.c||{}).filter(e=>e[1]).map(e=>(e[0].startsWith('x:')?'x'+e[0].slice(2):e[0])+':'+e[1]).join(',');return['VA1',t,norm(d.quien).slice(0,30),Math.round((d.inicio||0)/1000),Math.round((d.fin||0)/1000),q].join('|')}
+function decodeCode(s){const p=String(s||'').trim().split('|');if(p[0]!=='VA1'||p.length<6)return null;const c={};for(const kv of p[5].split(',').filter(Boolean)){const[k,v]=kv.split(':');c[k.startsWith('x')?'x:'+k.slice(1):k]=+v||0}return{t:p[1],d:{c,quien:p[2],inicio:p[3]*1000,fin:p[4]*1000,importado:Date.now()}}}
 async function qrSheet(t){const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists){toast('No hay conteo',1);return}const code=encode(t,a.data());
   sheet(`<h2>QR de la verificación del auxiliar ${esc(t)}</h2><p class="muted">Muéstralo al verificador para que lo escanee en la pestaña Reporte.</p><div id="qr" style="background:#fff;padding:12px;border-radius:12px;max-width:340px;margin:auto"></div><div class="row" style="margin-top:12px"><button id="cc">Copiar código</button><button id="cs">Enviar código</button><button id="cx">Cerrar</button></div>`);
   $('#cx').onclick=close;$('#cc').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Código copiado')}catch(e){toast('No se pudo copiar',1)}};
