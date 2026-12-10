@@ -17,8 +17,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-header{padding:16px max(4vw,14px) 0;max-width:900px;margin:auto}
-h1{font-size:26px;line-height:1.1;margin:0 0 12px;font-weight:800}
+[hidden]{display:none!important}
+header{background:#0f1f4a;color:#fff;padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 12px;box-shadow:0 2px 10px #0003}.hd{max-width:900px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:10px}.brand small{display:block;font-size:12px;opacity:.75;font-weight:600;letter-spacing:.2px}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:800}
 h2{font-size:20px;margin:0 0 8px}
 nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--line)}
 nav a{flex:none;padding:10px 14px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
@@ -62,9 +63,10 @@ img.ph{max-width:120px;border-radius:10px;float:right;margin-left:10px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header>
-<h1>Validación de alistamientos</h1>
-<nav id="nav"><a href="#cargar">1. Cargar</a><a href="#alistar">2. Verificación auxiliar</a><a href="#verificar">3. Verificación final</a><a href="#reporte">4. Reporte</a></nav>
+<header><div class="hd">
+<div class="brand"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#1d2bd8"/><path d="M10 18l14-7 14 7v14l-14 7-14-7z" fill="#fff"/><path d="M10 18l14 7 14-7M24 25v14" stroke="#1d2bd8" stroke-width="2.4" fill="none"/><path d="M17 31l4 4 9-10" stroke="#2fd47a" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div><h1>Validación de Alistamientos</h1><small>Control de despacho · Doble verificación</small></div></div>
+<div id="menuw" hidden style="position:relative"><button id="menub" style="background:#fff;color:#0f1f4a;border:0">☰ Opciones</button><div id="menul" hidden class="card" style="position:absolute;z-index:8;right:0;color:var(--ink);top:48px;min-width:260px;padding:6px;box-shadow:0 8px 24px #0003"><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#cargar">Subir archivo y fotos</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#alistar">Verificación del auxiliar</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#verificar">Verificación final</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#reporte">Reporte</a></div></div></div><nav id="nav" hidden></nav>
 </header>
 <main id="main"><p class="muted">Conectando con la base compartida…</p></main>
 <div class="toast" id="toast"></div>
@@ -116,10 +118,10 @@ function buildOrders(lines,soloBase){
 /* ---------- vistas ---------- */
 function nAl(o){const g=Object.values(orders).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort();const i=g.indexOf(o.transporte);return i<0?'':`<span class="tag" style="color:var(--ink)">Alistamiento ${i+1}/${g.length}</span> `}
 function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
-function route(){if(PERS&&!ses)return vLogin();let h=(location.hash||'#cargar').slice(1);if(ses){const ok=(ses.up?['cargar']:[]).concat(ses.rol==='A'?['alistar']:['verificar','reporte']);if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
+function route(){if(PERS&&!ses){$('#menuw').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.up?['cargar','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=!ses.up;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
-window.addEventListener('hashchange',route);
+window.addEventListener('hashchange',route);$('#menub').onclick=e=>{e.stopPropagation();$('#menul').hidden=!$('#menul').hidden};document.addEventListener('click',e=>{if(!e.target.closest('#menuw'))$('#menul').hidden=true});
 
 function vCargar(){
   const list=Object.values(orders).sort((a,b)=>b.creado-a.creado);
@@ -393,7 +395,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210183748';
+const APP_V='20261210184030';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
