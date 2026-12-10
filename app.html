@@ -341,9 +341,9 @@ function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display
 function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
 
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
-const FB={apiKey:'',authDomain:'',projectId:'',appId:''};let SHARED=false;
+const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210173807';
+const APP_V='20261210174407';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
