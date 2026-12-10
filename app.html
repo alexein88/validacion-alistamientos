@@ -79,7 +79,7 @@ const num=s=>{s=String(s||'').trim();if(!s)return 0;return parseFloat(s.replace(
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const ESTADO={pendiente:'Pendiente',alistando:'En verificación auxiliar',alistado:'Listo para verificación final',verificando:'Verificando',cerrado:'Cerrado'};
 let db=null,orders={},cur=null,mode=null,counts={},cdoc=null,saveT=null,preview=null,base=ls.get('baseCajas')||JSON.parse(document.getElementById('baseCajas').textContent);
-const cajas=(q,ux)=>ux>0?`${Math.floor(q/ux)} cj + ${q%ux} u`:`${q} u (sin dato de caja)`;
+const cajas=(q,ux)=>{if(!(ux>0)||q<ux)return String(q);const c=Math.floor(q/ux),r=q%ux;return`${q} (${c} caja${c>1?'s':''} completa${c>1?'s':''}${r?' + '+r:''})`};
 function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.background=bad?'var(--bad)':'var(--ok)';e.style.display='block';try{navigator.vibrate&&navigator.vibrate(bad?[80,60,80]:200)}catch(x){}clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
 function sheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('on')}
 function close(){$('#sheet').classList.remove('on')}
@@ -111,7 +111,7 @@ function buildOrders(lines,soloBase){
   return{arr,excl,cerv}}
 
 /* ---------- vistas ---------- */
-function info(o){let cj=0,su=0;for(const i of o.items){if(i.ux>0){cj+=Math.floor(i.q/i.ux);su+=i.q%i.ux}else su+=i.q}return`<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · ${cj?`<b style="color:var(--ink)">${cj} cajas completas</b> + ${su} u sueltas`:'sin cajas completas · '+su+' u'}</span>`}
+function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
 function route(){if(PERS&&!ses)return vLogin();let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.rol==='A'?['cargar','alistar']:['cargar','verificar','reporte'];if(!ok.includes(h)){h=ok[1];history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
@@ -179,8 +179,8 @@ function renderWork(){const o=orders[cur];if(!o){stopWork();route();return}
   document.querySelectorAll('.sku').forEach(e=>e.onclick=()=>skuSheet(e.dataset.m));
   $('#fin').onclick=finSheet;$('#scan').onclick=openScan;$('#man0').onclick=()=>manual('')}
 function skuSheet(m,fromScan){const o=orders[cur];const i=itemOf(o,m);if(!i)return;
-  const draw=()=>{const n=counts[m]||0;sheet(`${i.extra?'<p style="background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px">NO CONSTA EN EL PEDIDO · cuenta cuántas hay</p>':''}<b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no está en el pedido':'pedido '+i.q+' u = '+cajas(i.q,i.ux)}${i.ux?' · '+i.ux+' u por caja':''}</span>
-  <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">${i.ux?cajas(n,i.ux)+' contadas':'unidades contadas'} ${i.extra?'':' · faltan '+Math.max(i.q-n,0)}</p>
+  const draw=()=>{const n=counts[m]||0;sheet(`${i.extra?'<p style="background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;font-weight:700;margin:0 0 10px">NO CONSTA EN EL PEDIDO · cuenta cuántas hay</p>':''}<b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${i.extra?'no está en el pedido':'pedido '+cajas(i.q,i.ux)}${i.ux?' · caja de '+i.ux:''}</span>
+  <div class="big" style="margin-top:14px">${n}</div><p class="muted" style="text-align:center;margin:4px 0">contadas${i.ux&&n>=i.ux?' · '+Math.floor(n/i.ux)+' caja(s) completa(s)':''} ${i.extra?'':' · faltan '+Math.max(i.q-n,0)}</p>
   <div class="step"><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="${i.ux||0}" ${i.ux?'':'disabled'}>+1 caja</button>${i.extra?'<button data-set="0">Quitar</button>':`<button data-set="${i.q}">Todo (${i.q})</button>`}</div>
   <div class="row"><input type="number" id="qn" inputmode="numeric" placeholder="Cantidad exacta" style="flex:1"><button id="qs">Fijar</button></div>
   ${(i.ent||[]).length>1?`<details style="margin-top:12px"><summary class="muted">Detalle por entrega (${i.ent.length})</summary>${i.ent.map(e=>`<div class="muted">Entrega ${esc(e[0])} · cliente ${esc(e[1])} · ${esc(e[2])} u</div>`).join('')}</details>`:''}
@@ -196,7 +196,7 @@ function setN(i,v,draw){v=Math.max(0,v);const prev=counts[i.m]||0;counts[i.m]=v;
 function renderWorkBg(){const s=$('#sheet').classList.contains('on');if(!s)renderWork()}
 function nov(o,c){const ok=[],f=[],sb=[],nc=[];for(const i of o.items){const n=c[i.m]||0;if(n===i.q)ok.push([i,0,n]);else if(n<i.q)f.push([i,i.q-n,n]);else sb.push([i,n-i.q,n])}
   for(const k of extras(c)){const i=itemOf(o,k);nc.push([i,c[k],c[k]])}
-  const ln=(col,lab,sig)=>([i,d,n])=>`<div class="sku" style="cursor:default;border-left:5px solid ${col}"><div><b style="font-size:17px">${esc(i.d)}</b><br><span class="muted">Código ${esc(i.code||i.m)}</span><br>${i.extra?'Contado <b>'+n+'</b> · no está en el pedido':'Pedido <b>'+i.q+'</b> · Contado <b>'+n+'</b>'}</div><div class="q" style="color:${col};font-size:${d?24:18}px">${d?sig+d:'✓'}<br><small style="font-size:12px">${lab}${i.ux&&d>=i.ux?' · '+cajas(d,i.ux):''}</small></div></div>`;
+  const ln=(col,lab,sig)=>([i,d,n])=>`<div class="sku" style="cursor:default;border-left:5px solid ${col}"><div><b style="font-size:17px">${esc(i.d)}</b><br><span class="muted">Código ${esc(i.code||i.m)}</span><br>${i.extra?'Contado <b>'+n+'</b> · no está en el pedido':'Pedido <b>'+i.q+'</b> · Contado <b>'+n+'</b>'}</div><div class="q" style="color:${col};font-size:${d?24:18}px">${d?sig+d:'✓'}<br><small style="font-size:12px">${lab}${i.ux&&d>=i.ux?' · '+Math.floor(d/i.ux)+' caja(s)':''}</small></div></div>`;
   const sec=(t,col,arr,fn,empty,open)=>`<details ${open?'open':''} style="margin-top:12px"><summary style="font-size:18px;font-weight:800;color:${col};cursor:pointer;min-height:44px;display:flex;align-items:center">${t} (${arr.length})</summary>${arr.map(fn).join('')||`<p class="muted">${empty}</p>`}</details>`;
   const html=`<div class="kpis" style="margin:12px 0"><div><b class="res-ok">${ok.length}</b><span class="muted">OK</span></div><div><b class="res-bad">${f.length}</b><span class="muted">Faltan</span></div><div><b style="color:var(--warn)">${sb.length}</b><span class="muted">De más</span></div><div><b class="res-bad">${nc.length}</b><span class="muted">No constan</span></div></div>`
    +`<div style="border-top:1px solid var(--line)">${o.items.map(i=>{const n=c[i.m]||0,d=n-i.q;const[col,lab]=d===0?['var(--ok)','OK']:d<0?['var(--bad)','FALTAN '+(-d)]:['var(--warn)','DE MÁS '+d];
@@ -237,7 +237,7 @@ async function loop(){const v=$('#vid');if(!live||!v)return stopScan();
   if(live)setTimeout(loop,250)}
 function showCands(){const o=orders[cur];const box=$('#vc');if(!box)return;const top=Object.entries(acc).filter(e=>e[1]>=.35).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,s])=>({i:itemOf(o,m),s})).filter(x=>x.i);
   $('#vst').textContent=top.length?'Toca el SKU correcto:':'Leyendo… '+(toks(lastTxt).slice(0,6).join(' ')||'acerca el texto');
-  box.innerHTML=top.map((x,n)=>`<button class="cand ${n?'':'pri'}" data-m="${esc(x.i.m)}"><b style="font-size:18px">${esc(x.i.d)}</b><br><small>${x.i.extra?'<b>NO CONSTA EN EL PEDIDO</b> · '+esc(x.i.code):esc(x.i.m)+' · llevas '+(counts[x.i.m]||0)+'/'+x.i.q+' · '+cajas(x.i.q,x.i.ux)}</small></button>`).join('');
+  box.innerHTML=top.map((x,n)=>`<button class="cand ${n?'':'pri'}" data-m="${esc(x.i.m)}"><b style="font-size:18px">${esc(x.i.d)}</b><br><small>${x.i.extra?'<b>NO CONSTA EN EL PEDIDO</b> · '+esc(x.i.code):esc(x.i.m)+' · llevas '+(counts[x.i.m]||0)+'/'+x.i.q}</small></button>`).join('');
   box.querySelectorAll('.cand').forEach(b=>b.onclick=()=>{stopScan();skuSheet(b.dataset.m,true)})}
 function manual(q){const o=orders[cur];
   const draw=()=>{const t=norm($('#mq').value).split(' ').filter(Boolean);const scr=l=>l.map(i=>{const d=norm(i.d+' '+(i.code||i.m));return{i,s:t.reduce((a,w)=>a+(d.includes(w)?w.length:0),0)}}).filter(x=>!t.length||x.s>0).sort((a,b)=>b.s-a.s);const sc=scr(o.items).slice(0,8);
@@ -325,7 +325,7 @@ function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display
 function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
 
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210163825';
+const APP_V='20261210165726';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
