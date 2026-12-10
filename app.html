@@ -66,7 +66,7 @@ img.ph{max-width:120px;border-radius:10px;float:right;margin-left:10px}
 <header><div class="hd">
 <div class="brand"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#1d2bd8"/><path d="M10 18l14-7 14 7v14l-14 7-14-7z" fill="#fff"/><path d="M10 18l14 7 14-7M24 25v14" stroke="#1d2bd8" stroke-width="2.4" fill="none"/><path d="M17 31l4 4 9-10" stroke="#2fd47a" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div><h1>Validación de Alistamientos</h1><small>Control de despacho · Doble verificación</small></div></div>
-<div id="menuw" hidden style="position:relative"><button id="menub" style="background:#fff;color:#0f1f4a;border:0">☰ Opciones</button><div id="menul" hidden class="card" style="position:absolute;z-index:8;right:0;color:var(--ink);top:48px;min-width:260px;padding:6px;box-shadow:0 8px 24px #0003"><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#cargar">Subir archivo y fotos</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#alistar">Verificación del auxiliar</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#verificar">Verificación final</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#reporte">Reporte</a></div></div></div><nav id="nav" hidden></nav>
+<div class="row" style="flex-wrap:nowrap;gap:8px"><span id="rolb" hidden style="background:#fff2;border:1px solid #fff5;border-radius:10px;padding:4px 10px;font-size:13px;line-height:1.25;text-align:right"></span><div id="menuw" hidden style="position:relative"><button id="menub" style="background:#fff;color:#0f1f4a;border:0">☰ Opciones</button><div id="menul" hidden class="card" style="position:absolute;z-index:8;right:0;color:var(--ink);top:48px;min-width:260px;padding:6px;box-shadow:0 8px 24px #0003"><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#cargar">Subir archivo y fotos</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#alistar">Verificador 1</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#verificar">Verificador 2</a><a class="btn" style="width:100%;justify-content:flex-start;margin:3px 0" href="#reporte">Reporte</a></div></div></div></div><nav id="nav" hidden></nav>
 </header>
 <main id="main"><p class="muted">Conectando con la base compartida…</p></main>
 <div class="toast" id="toast"></div>
@@ -118,7 +118,7 @@ function buildOrders(lines,soloBase){
 /* ---------- vistas ---------- */
 function nAl(o){const g=Object.values(orders).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort();const i=g.indexOf(o.transporte);return i<0?'':`<span class="tag" style="color:var(--ink)">Alistamiento ${i+1}/${g.length}</span> `}
 function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="tag" style="color:var(--acc2)">Viaje ${esc(o.viaje||'1')}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
-function route(){if(PERS&&!ses){$('#menuw').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.up?['cargar','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=!ses.up;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
+function route(){if(PERS&&!ses){$('#menuw').hidden=true;$('#rolb').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||'#cargar').slice(1);if(ses){const ok=ses.up?['cargar','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=!ses.up;$('#rolb').hidden=false;$('#rolb').innerHTML=`<b>${ses.rol==='A'?'Verificador 1':'Verificador 2'}</b><br>${esc(String(ses.nombre).split(' ').slice(0,2).join(' '))}`;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
 window.addEventListener('hashchange',route);$('#menub').onclick=e=>{e.stopPropagation();$('#menul').hidden=!$('#menul').hidden};document.addEventListener('click',e=>{if(!e.target.closest('#menuw'))$('#menul').hidden=true});
@@ -380,22 +380,22 @@ async function derive(ced){const k=await crypto.subtle.importKey('raw',new TextE
 async function lookup(ced){if(ced.length===9)ced='0'+ced;const b=await derive(ced);const h=[...b.slice(0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');const r=PERS.list.find(x=>x.h===h);if(!r)return null;
   const key=await crypto.subtle.importKey('raw',b.slice(16,48),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(r.iv)},key,b64(r.e));return JSON.parse(new TextDecoder().decode(pt))}
 function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display='none');
-  $('#main').innerHTML=`<div class="card" style="max-width:420px;margin:24px auto"><h2>Ingresar</h2><p class="muted">Escribe tu cédula para la primera revisión. Para el reconteo (verificador) escribe tu cédula con un <b>2</b> al final.</p>
-  <form id="lf"><input type="text" id="ced" inputmode="numeric" autocomplete="off" placeholder="Número de cédula" style="font-size:22px;letter-spacing:2px"><button class="pri" style="width:100%;margin-top:12px" id="lb">Ingresar</button></form><p id="lm" class="muted"></p></div>`;
+  $('#main').innerHTML=`<div class="card" style="max-width:420px;margin:24px auto"><h2>Ingresar</h2>
+  <form id="lf"><input type="password" id="ced" inputmode="numeric" autocomplete="off" placeholder="Cédula" style="font-size:22px;letter-spacing:2px"><button class="pri" style="width:100%;margin-top:12px" id="lb">Ingresar</button></form><p id="lm" class="muted"></p></div>`;
   $('#ced').focus();
   $('#lf').onsubmit=async e=>{e.preventDefault();const v=$('#ced').value.replace(/\D/g,'');if(v.length<6){$('#lm').textContent='Cédula incompleta';return}
     $('#lb').disabled=true;$('#lm').textContent='Validando…';
     try{let p=null,rol='A';if(v.length<=10)p=await lookup(v);if(!p&&v.endsWith('2')){p=await lookup(v.slice(0,-1));rol='V'}
       if(!p){$('#lm').textContent='Cédula no registrada en la base del personal.';$('#lb').disabled=false;return}
       ses={nombre:p.n,cargo:p.c||'',rol,up:!!p.u};sessionStorage.setItem('va:ses',JSON.stringify(ses));ls.set('nombre',p.n);
-      location.hash=rol==='A'?'#alistar':'#verificar';route();toast('Bienvenido, '+p.n+(rol==='V'?' · Reconteo':' · Primera revisión'))}
+      location.hash=rol==='A'?'#alistar':'#verificar';route();toast('Bienvenido, '+p.n)}
     catch(x){$('#lm').textContent='No se pudo validar. Intenta de nuevo.';$('#lb').disabled=false}}}
 function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
 
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210184030';
+const APP_V='20261210184206';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
