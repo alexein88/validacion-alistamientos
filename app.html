@@ -211,7 +211,7 @@ function vLista(m){
   const lbl=o=>m==='A'?{p:'Pendiente',c:'En curso',l:'Terminado'}[grp(o)]:{p:'Por verificar',c:'En curso',e:'Esperando auxiliar'}[grp(o)];
   const col={p:'var(--acc2)',c:'var(--warn)',l:'var(--ok)',e:'var(--mut)'};
   const K=[['p',m==='A'?'Pendientes':'Por verificar'],['c','En curso']];
-  const ord={p:0,c:1,l:2,e:3};all.sort((a,b)=>ord[grp(a)]-ord[grp(b)]);const opls=[...new Set(all.map(o=>o.operador||'OPL ?'))];
+  const vr=o=>{const v=String(o.viaje??'').trim();return!v?1:/^\d+$/.test(v)?+v:1e6};all.sort((a,b)=>vr(a)-vr(b)||String(a.viaje||'').localeCompare(String(b.viaje||''))||a.transporte.localeCompare(b.transporte,undefined,{numeric:true}));const opls=[...new Set(all.map(o=>o.operador||'OPL ?'))];
   if(LF.opl)LF.opl='';LF.q='';
   const cj=o=>{let n=0;for(const i of o.items)if(i.ux>0)n+=Math.floor(i.q/i.ux);return n};
   const nal=o=>{const g=all.concat(Object.values(orders).filter(x=>!all.includes(x))).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort((a,b)=>a.localeCompare(b));return(g.indexOf(o.transporte)+1)+'/'+g.length};
@@ -509,7 +509,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210193157';
+const APP_V='20261210193659';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
