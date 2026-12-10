@@ -227,40 +227,46 @@ function match(text,items){const ot=toks(text);if(!ot.length)return[];const os=n
   return items.map(i=>{const dt=[...new Set(toks(i.d))];let w=0,h=0;for(const t of dt){const k=t.length;w+=k;if(os.has(t)||ot.some(o=>(k>=5&&lev1(o,t))||(k>=5&&o.length>=4&&(t.startsWith(o)||o.startsWith(t)))))h+=k}return{i,s:w?h/w:0}}).filter(x=>x.s>=.3).sort((a,b)=>b.s-a.s)}
 let ocr=null,stream=null,live=false,acc={},lastTxt='';
 async function getOCR(){if(ocr)return ocr;if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)});ocr=await Tesseract.createWorker('spa');return ocr}
-let seen={},lastSeen='',t0=0;
+let seen={},lastSeen='',t0=0,pres={},miss={},porCaja=false,hist=[];
 const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const tIni=()=>cdoc?.inicio||t0||Date.now();
 setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni());document.querySelectorAll('.tmr').forEach(e=>e.textContent=v)},1000);
-async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';
+async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];
   document.getElementById('full')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
   <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
   <div style="position:absolute;inset:0 0 auto 0;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#000c,#0000);display:flex;justify-content:space-between;align-items:center;gap:8px">
-   <div><b id="vcnt" style="font-size:18px">Detectados 0 de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6">Cerrar</button></div>
+   <div><b id="vcnt" style="font-size:18px">Completos ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6">Cerrar</button></div>
   <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
    <p id="vst" style="margin:0 0 4px;font-size:14px;opacity:.85">Preparando cámara y lector…</p>
    <div id="vlast" style="font-size:22px;font-weight:800;min-height:30px;line-height:1.2"></div>
+   <div class="row" style="margin-top:8px;flex-wrap:nowrap"><button id="mU" style="flex:1">Contar unidades</button><button id="mC" style="flex:1">Contar cajas</button><button id="vund" style="background:#0008;color:#fff;border-color:#fff6">−1 último</button></div>
    <button class="pri" id="vver" style="width:100%;min-height:60px;font-size:20px;margin-top:10px">Verificar</button></div></div>`);
+  const paint=()=>{$('#mU').className=porCaja?'':'pri';$('#mC').className=porCaja?'pri':''};paint();
+  $('#mU').onclick=()=>{porCaja=false;paint()};$('#mC').onclick=()=>{porCaja=true;paint()};
+  $('#vund').onclick=()=>{const h=hist.pop();if(!h)return;counts[h.m]=Math.max(0,(counts[h.m]||0)-h.n);if(h.m.startsWith('x:')&&!counts[h.m])delete counts[h.m];save();$('#vlast').textContent='Deshecho: −'+h.n+' '+itemOf(orders[cur],h.m).d;$('#vlast').style.color='#ffd27a'};
   $('#vx').onclick=()=>{stopScan();renderWork()};$('#vver').onclick=()=>{stopScan();reviewSheet()};
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});$('#vid').srcObject=stream}catch(e){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador.';return}
   try{await getOCR()}catch(e){$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet.';return}
-  live=true;$('#vst').textContent='Pasa la cámara despacio por todo el alistamiento, apuntando a la descripción de cada producto.';loop()}
+  live=true;$('#vst').textContent='Pasa los productos UNO POR UNO frente a la cámara, mostrando la descripción. Retira cada uno antes de mostrar el siguiente.';loop()}
 function stopScan(){live=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.getElementById('full')?.remove()}
 async function loop(){const v=$('#vid');if(!live||!v)return;
   if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.05,sy=v.videoHeight*.1,sw=v.videoWidth*.9,sh=v.videoHeight*.8,k=Math.min(1,1100/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
     try{const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;
       if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,3),mx=match(lastTxt,BX.l).slice(0,1).map(x=>({...x,s:x.s*.8}));
-      for(const x of [...mo,...mx])acc[x.i.m]=(acc[x.i.m]||0)+x.s;
-      for(const [m,sc] of Object.entries(acc))if(sc>=.6&&!seen[cur].has(m)){seen[cur].add(m);const i=itemOf(o,m);lastSeen=(i.extra?'NO CONSTA: ':'✓ ')+i.d;try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
-      const n=o.items.filter(i=>seen[cur].has(i.m)).length;if($('#vcnt'))$('#vcnt').textContent=`Detectados ${n} de ${o.items.length}`;
-      if($('#vlast')){$('#vlast').textContent=lastSeen;$('#vlast').style.color=lastSeen.startsWith('NO')?'#ff8a80':'#7CFFB2'}}catch(e){}}
+      const now=new Set();for(const x of [...mo,...mx])if(x.s>=.5){now.add(x.i.m);break}
+      for(const m in pres)if(pres[m]&&!now.has(m)){miss[m]=(miss[m]||0)+1;if(miss[m]>=2)pres[m]=false}
+      for(const m of now){miss[m]=0;if(!pres[m]){pres[m]=true;seen[cur].add(m);const i=itemOf(o,m),n=porCaja&&i.ux?i.ux:1;counts[m]=(counts[m]||0)+n;hist.push({m,n});save();
+        const c=counts[m];lastSeen=(i.extra?'NO CONSTA: ':'')+i.d+'  '+(i.extra?c:c+'/'+i.q)+(n>1?' (+1 caja)':' (+1)');try{navigator.vibrate&&navigator.vibrate(c>i.q&&!i.extra?[80,60,80]:150)}catch(e){}}}
+      const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').textContent=`Completos ${n} de ${o.items.length}`;
+      if($('#vlast')&&lastSeen){$('#vlast').textContent=lastSeen;if(!$('#vlast').textContent.startsWith('Deshecho')){$('#vlast').style.color=lastSeen.startsWith('NO')?'#ff8a80':'#7CFFB2'}}}catch(e){}}
   if(live)setTimeout(loop,150)}
 function reviewSheet(){const o=orders[cur];const S=seen[cur]||new Set();
-  const q={};for(const i of o.items)q[i.m]=counts[i.m]!=null?counts[i.m]:(S.has(i.m)?i.q:0);
+  const q={};for(const i of o.items)q[i.m]=counts[i.m]||0;
   const ex=[...new Set([...S].filter(m=>m.startsWith('x:')).concat(extras(counts)))];for(const m of ex)q[m]=counts[m]||1;
-  const row=(i,isx)=>`<div class="sku" style="cursor:default;border-left:5px solid ${isx?'var(--bad)':S.has(i.m)||counts[i.m]?'var(--ok)':'var(--mut)'}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${isx?'NO CONSTA en el pedido':'pedido '+i.q+(S.has(i.m)?' · detectado':' · no detectado')}</span></div>
+  const row=(i,isx)=>`<div class="sku" style="cursor:default;border-left:5px solid ${isx?'var(--bad)':(counts[i.m]||0)===i.q?'var(--ok)':(counts[i.m]||0)<i.q?'var(--bad)':'var(--warn)'}"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.code||i.m)} · ${isx?'NO CONSTA en el pedido':'pedido '+i.q+' · '+((counts[i.m]||0)===i.q?'OK':(counts[i.m]||0)<i.q?'FALTAN '+(i.q-(counts[i.m]||0)):'DE MÁS '+((counts[i.m]||0)-i.q))}</span></div>
    <div class="row" style="flex-wrap:nowrap"><button data-r="${esc(i.m)}" data-d="-1" style="min-width:44px">−</button><input type="number" inputmode="numeric" data-q="${esc(i.m)}" value="${q[i.m]}" style="width:64px;text-align:center"><button data-r="${esc(i.m)}" data-d="1" style="min-width:44px">+</button></div></div>`;
-  sheet(`<h2>Verificar cantidades</h2><p class="muted">Lo detectado viene con la cantidad del pedido. Corrige lo que no cuadre y confirma.</p>
+  sheet(`<h2>Verificar cantidades</h2><p class="muted">Estas son las cantidades que contó la cámara. Revisa y corrige solo si algo no cuadra.</p>
   ${o.items.map(i=>row(i,false)).join('')}${ex.map(m=>row(itemOf(o,m),true)).join('')}
   <div class="row" style="margin-top:14px"><button class="pri" id="rv" style="flex:1;min-height:56px">Confirmar y ver resumen</button><button id="ra">Seguir escaneando</button></div>`);
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const inp=document.querySelector(`[data-q="${CSS.escape(b.dataset.r)}"]`);inp.value=Math.max(0,(+inp.value||0)+ +b.dataset.d)});
@@ -365,7 +371,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210175125';
+const APP_V='20261210175326';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
