@@ -109,7 +109,9 @@ const vjL=v=>{v=String(v??'').trim();return!v?'VIAJE 1':/^\d+$/.test(v)?'VIAJE '
 function applyBase(){base={...BASE0,...BOV};for(const o of Object.values(orders))for(const i of o.items||[])if(BOV[i.m]){i.ux=+BOV[i.m].ux||0;i.d=BOV[i.m].d||i.d}}
 const cajas=(q,ux)=>{if(!(ux>0)||q<ux)return String(q);const c=Math.floor(q/ux),r=q%ux;return`${q} (${c} caja${c>1?'s':''} completa${c>1?'s':''}${r?' + '+r:''})`};
 function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.background=bad?'var(--bad)':'var(--ok)';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
-function sheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('on')}
+function hpush(){try{history.pushState({va:1},'')}catch(e){}}
+function sheet(html){const was=$('#sheet').classList.contains('on');$('#sheetBody').innerHTML=html;$('#sheet').classList.add('on');if(!was)hpush()}
+window.addEventListener('popstate',()=>{if($('#sheet').classList.contains('on')){close();return}if(document.getElementById('full')){stopScan();renderWork();return}if(cur){stopWork();route()}});
 function close(){$('#sheet').classList.remove('on')}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){stopScan();close()}});
 
@@ -237,7 +239,7 @@ function vLista(m){
 
 /* ---------- trabajo: alistar / verificar ---------- */
 let unsubC=null;
-async function startWork(t,m){cur=t;mode=m;counts={};cdoc=null;t0=Date.now();
+async function startWork(t,m){hpush();cur=t;mode=m;counts={};cdoc=null;t0=Date.now();
   const o=orders[t];const st=m==='A'?'alistando':'verificando',me=ses?.nombre||ls.get('nombre')||'';if(o.estado!==st||o['por'+m]!==me)await db.doc('ordenes/'+t).update({estado:st,['por'+m]:me});
   unsubC=db.doc('conteos/'+t+'_'+m).onSnapshot(s=>{if(s.exists){cdoc={...s.data()};if(!saveT)counts={...(cdoc.c||{})}}else if(!s.metadata?.fromCache&&!cdoc){cdoc={c:{},quien:ls.get('nombre'),inicio:Date.now()};}renderWork()},e=>toast('Error de conexión',1));
   renderWork()}
@@ -309,8 +311,11 @@ function novedadesSheet(){const o=orders[cur];const L=[...o.items.filter(i=>(cou
   const apply=()=>{document.querySelectorAll('[data-q]').forEach(inp=>{const m=inp.dataset.q,v=Math.max(0,parseInt(inp.value)||0);if(m.startsWith('x:')&&!v)delete counts[m];else counts[m]=v});save()};
   $('#nc').onclick=()=>{apply();close();renderWork()};$('#nf').onclick=()=>{apply();$('#nf').disabled=true;doFinal()}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
-  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${ad.fin&&ad.inicio?`<p style="font-size:18px;margin:6px 0"><b>⏱ Tiempo de conteo: ${fmtT(ad.fin-ad.inicio)}</b></p>`:''}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}`);
-  $('#nq')&&($('#nq').onclick=()=>qrSheet(t))}
+  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${ad.fin&&ad.inicio?`<p style="font-size:18px;margin:6px 0"><b>⏱ Tiempo de conteo: ${fmtT(ad.fin-ad.inicio)}</b></p>`:''}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}
+  <div class="row" style="margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;flex-wrap:nowrap"><button class="pri" id="nvb" style="flex:1;min-height:52px">Volver</button>${!['verificando','cerrado'].includes(o.estado)?'<button id="nvr" style="flex:1;min-height:52px">Volver a contar</button>':''}</div>`);
+  $('#nq')&&($('#nq').onclick=()=>qrSheet(t));$('#nvb').onclick=()=>{close();route()};
+  $('#nvr')&&($('#nvr').onclick=async()=>{if(cur){toast('Primero finaliza el transporte abierto',1);return}const me=ses?.nombre||ls.get('nombre')||'',mio=Object.values(orders).find(x=>x.estado==='alistando'&&x.porA===me&&x.transporte!==t);if(mio){toast('Primero finaliza el transporte '+(mio.vehiculo||mio.transporte),1);return}
+    try{const r=await db.doc('conteos/'+t+'_A').get();if(r.exists){const d=r.data();delete d.fin;await db.doc('conteos/'+t+'_A').set(d)}}catch(e){}close();await startWork(t,'A')})}
 
 /* ---------- video en vivo + lectura de texto (OCR) ---------- */
 const STOP=new Set('con los las del por para de la el en y x un una uni und und u cc ml gr g kg lt paq caja cj'.split(' '));
@@ -382,7 +387,7 @@ const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=M
 const tIni=()=>cdoc?.inicio||t0||Date.now();
 
 setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni());document.querySelectorAll('.tmr').forEach(e=>e.textContent=v)},1000);
-async function openScan(){const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
+async function openScan(){hpush();const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
   document.getElementById('full')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
   <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
@@ -554,7 +559,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210201931';
+const APP_V='20261210202444';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
