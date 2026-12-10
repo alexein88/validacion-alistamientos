@@ -164,15 +164,15 @@ function vFotos(){$('#main').innerHTML=`${bk()}<h2>Fotos de productos</h2>`+(SHA
 function vBase(){$('#main').innerHTML=`${bk()}<div class="row" style="justify-content:space-between"><h2 style="margin:0">Base de cajas</h2><button class="pri" id="badd">+ Agregar SKU</button></div>
   <input type="search" id="bq" placeholder="Código SAP o descripción" style="margin-top:12px"><div id="bl" style="margin-top:8px"></div>`;
   const draw=()=>{const t=norm($('#bq').value).split(' ').filter(Boolean);const L=Object.entries(base).filter(([k,v])=>t.every(w=>norm(v.d+' '+k).includes(w))).sort((a,b)=>a[1].d.localeCompare(b[1].d)).slice(0,60);
-    $('#bl').innerHTML=L.map(([k,v])=>`<div class="sku" data-b="${esc(k)}"><div><b>${esc(v.d)}</b><br><span class="muted">${esc(k)}${BOV[k]?' · editado':''}</span></div><div class="q">${v.ux?v.ux+' <span class="muted" style="font-size:12px">u/caja</span>':'<span class="dang" style="font-size:14px">sin dato</span>'}</div></div>`).join('')||'<p class="muted">Sin resultados.</p>';
+    $('#bl').innerHTML=L.map(([k,v])=>`<div class="sku" data-b="${esc(k)}"><div><b>${esc(v.d)}</b><br><span class="muted">${esc(k)}${BOV[k]?' · editado':''}${v.kw?' · 🔍 '+esc(v.kw):''}</span></div><div class="q">${v.ux?v.ux+' <span class="muted" style="font-size:12px">u/caja</span>':'<span class="dang" style="font-size:14px">sin dato</span>'}</div></div>`).join('')||'<p class="muted">Sin resultados.</p>';
     document.querySelectorAll('[data-b]').forEach(r=>r.onclick=()=>edB(r.dataset.b))};
   const edB=k=>edSku(k,null,draw);
   $('#bq').oninput=draw;$('#badd').onclick=()=>edB(null);draw()}
 function edSku(k,pre,after){const v=k?base[k]:{d:pre?.d||'',ux:0};k=k||'';const nk=pre?.m||'';sheet(`<h2>${k?'Editar SKU':'Agregar SKU'}</h2><label class="muted">Código SAP</label><input type="text" inputmode="numeric" id="ek" value="${esc(k||nk)}" ${k?'disabled':''}>
-    <label class="muted" style="display:block;margin-top:10px">Descripción</label><input type="text" id="ed" value="${esc(v.d)}"><label class="muted" style="display:block;margin-top:10px">Unidades por caja</label><input type="number" inputmode="numeric" id="eu" value="${v.ux||''}">
+    <label class="muted" style="display:block;margin-top:10px">Descripción</label><input type="text" id="ed" value="${esc(v.d)}"><label class="muted" style="display:block;margin-top:10px">Unidades por caja</label><input type="number" inputmode="numeric" id="eu" value="${v.ux||''}"><label class="muted" style="display:block;margin-top:10px">Palabras del empaque (lo que se lee en el producto)</label><input type="text" id="ekw" value="${esc(v.kw||'')}" placeholder="Ej: SUAVITEL FRESCA PRIMAVERA 360">
     <div class="row" style="margin-top:14px"><button class="pri" id="eok" style="flex:1;min-height:52px">Guardar</button><button id="eno">Cancelar</button></div>`);
     $('#eno').onclick=close;$('#eok').onclick=async()=>{const c=(k||$('#ek').value).trim(),d=$('#ed').value.trim(),ux=Math.max(0,parseInt($('#eu').value)||0);if(!/^\d+$/.test(c)||!d){toast('Código y descripción son obligatorios',1);return}if(!k&&base[c]){toast('Ese código ya existe',1);return}
-      $('#eok').disabled=true;try{const r=await db.doc('conteos/_base').get();const cur=(r.exists&&r.data().s)||{};cur[c]={d,ux,tipo:base[c]?.tipo||'',por:ses?.nombre||'',at:Date.now()};await db.doc('conteos/_base').set({s:cur});BOV=cur;applyBase();close();toast('Guardado para todos');after&&after()}catch(e){toast('No se pudo guardar',1);$('#eok').disabled=false}}}
+      $('#eok').disabled=true;try{const r=await db.doc('conteos/_base').get();const cur=(r.exists&&r.data().s)||{};cur[c]={d,ux,kw:$('#ekw').value.trim(),tipo:base[c]?.tipo||'',por:ses?.nombre||'',at:Date.now()};await db.doc('conteos/_base').set({s:cur});BOV=cur;applyBase();close();toast('Guardado para todos');after&&after()}catch(e){toast('No se pudo guardar',1);$('#eok').disabled=false}}}
 function vInicio(){const O=Object.values(orders),c=e=>O.filter(o=>e.includes(o.estado)).length,nf=Object.keys(FOT||{}).length;
   const T=[['cargar','Subir alistamientos',O.length+' transportes cargados','M12 16V4m0 0l-5 5m5-5l5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3','var(--acc2)'],
    ['fotos','Fotos de productos',(nf?nf+' de '+Object.keys(base).length+' SKUs con foto':Object.keys(base).length+' SKUs'),'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8z','#a77bff'],
@@ -314,7 +314,8 @@ const STOP=new Set('con los las del por para de la el en y x un una uni und und 
 function toks(s){return norm(s).split(' ').filter(w=>w.length>=3&&!STOP.has(w)||/\d/.test(w)&&w.length>=2)}
 function lev1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return e+(a.length-i)+(b.length-j)<=1}
 function match(text,items){const ot=toks(text);if(!ot.length)return[];const os=new Set(ot);
-  return items.map(i=>{const dt=[...new Set(toks(i.d))];let w=0,h=0;for(const t of dt){const k=t.length;w+=k;if(os.has(t)||ot.some(o=>(k>=5&&lev1(o,t))||(k>=5&&o.length>=4&&(t.startsWith(o)||o.startsWith(t)))))h+=k}return{i,s:w?h/w:0}}).filter(x=>x.s>=.3).sort((a,b)=>b.s-a.s)}
+  const sc=d=>{const dt=[...new Set(toks(d))];let w=0,h=0;for(const t of dt){const k=t.length;w+=k;if(os.has(t)||ot.some(o=>(k>=5&&lev1(o,t))||(k>=5&&o.length>=4&&(t.startsWith(o)||o.startsWith(t)))))h+=k}return w?h/w:0};
+  return items.map(i=>{const kw=base[i.code||i.m]?.kw;return{i,s:Math.max(sc(i.d),kw?sc(kw)*1.05:0)}}).filter(x=>x.s>=.3).sort((a,b)=>b.s-a.s)}
 let ocr=null,stream=null,live=false,acc={},lastTxt='';
 async function getOCR(){if(ocr)return ocr;if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)});ocr=await Tesseract.createWorker('spa');try{await ocr.setParameters({tessedit_pageseg_mode:'11'})}catch(e){}return ocr}
 let fLim=40,FOT={},unsubF=null,REF=[],mnet=null;
@@ -423,12 +424,12 @@ async function contarSku(m){const o=orders[cur];const i=itemOf(o,m);if(!i)return
     if(live)setTimeout(tick,66)};tick()}
 function stopScan(){live=false;BOX=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.getElementById('full')?.remove()}
 async function loop(){const v=$('#vid');if(!live||!v)return;
-  if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.05,sy=v.videoHeight*.1,sw=v.videoWidth*.9,sh=v.videoHeight*.8,k=Math.min(1,800/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
+  if(v.videoWidth){const c=document.createElement('canvas'),sx=v.videoWidth*.05,sy=v.videoHeight*.1,sw=v.videoWidth*.9,sh=v.videoHeight*.8,k=Math.min(1,1000/sw);c.width=sw*k;c.height=sh*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
     try{const r=await ocr.recognize(c);lastTxt=r.data.text||'';const o=orders[cur];for(const k in acc)acc[k]*=.6;
-      if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,3),mx=match(lastTxt,BX.l).slice(0,1).map(x=>({...x,s:x.s*.8}));
-      const now=new Set();let wb=null,best=0;if(Date.now()-lastBC<2500){drawBox();if(live)setTimeout(loop,300);return}for(const x of [...mo,...mx])if(x.s>=.45){now.add(x.i.m);best=x.s;wb=wordBox(r.data.words,x.i.d);break}if(!now.size){const im=imgMatch(v);if(im)now.add(im)}
+      if(!BX||BX.t!==cur)BX={t:cur,l:baseList(o)};const mo=match(lastTxt,o.items).slice(0,8),mx=match(lastTxt,BX.l).slice(0,1).map(x=>({...x,s:x.s*.8}));
+      const now=new Set();let wb=null,best=0;if(Date.now()-lastBC<2500){drawBox();if(live)setTimeout(loop,300);return}const SC={},WB={};for(const x of mo.filter(x=>x.s>=.5)){now.add(x.i.m);SC[x.i.m]=x.s;WB[x.i.m]=wordBox(r.data.words,x.i.d)}if(!now.size)for(const x of mx)if(x.s>=.5){now.add(x.i.m);SC[x.i.m]=x.s;WB[x.i.m]=wordBox(r.data.words,x.i.d);break}if(!now.size){const im=imgMatch(v);if(im)now.add(im)}
       for(const m in hit)if(!now.has(m))hit[m]=0;for(const m in pres)if(pres[m]&&!now.has(m)){miss[m]=(miss[m]||0)+1;if(miss[m]>=2)pres[m]=false}
-      for(const m of now){miss[m]=0;hit[m]=(hit[m]||0)+1;const it=itemOf(o,m),bb=wb?{x0:sx+wb.x0/k,y0:sy+wb.y0/k,x1:sx+wb.x1/k,y1:sy+wb.y1/k}:{x0:(v.videoWidth-Math.min(v.videoWidth,v.videoHeight)*.8)/2,y0:(v.videoHeight-Math.min(v.videoWidth,v.videoHeight)*.8)/2,x1:(v.videoWidth+Math.min(v.videoWidth,v.videoHeight)*.8)/2,y1:(v.videoHeight+Math.min(v.videoWidth,v.videoHeight)*.8)/2};
+      for(const m of now){miss[m]=0;hit[m]=(hit[m]||0)+1;best=SC[m]||0;wb=WB[m]||null;const it=itemOf(o,m),bb=wb?{x0:sx+wb.x0/k,y0:sy+wb.y0/k,x1:sx+wb.x1/k,y1:sy+wb.y1/k}:{x0:(v.videoWidth-Math.min(v.videoWidth,v.videoHeight)*.8)/2,y0:(v.videoHeight-Math.min(v.videoWidth,v.videoHeight)*.8)/2,x1:(v.videoWidth+Math.min(v.videoWidth,v.videoHeight)*.8)/2,y1:(v.videoHeight+Math.min(v.videoWidth,v.videoHeight)*.8)/2};
         if(!pres[m]&&hit[m]<2&&best<.7){BOX={...bb,t:Date.now(),col:'#ffd27a',lab:'Confirmando… '+it.d}}
         else{const cc=counts[m]||0;BOX={...bb,t:Date.now(),col:it.extra||cc>it.q?'#ff8a80':'#7CFFB2',lab:it.d+'  '+(it.extra?'NO CONSTA '+cc:cc+'/'+it.q)}}
         if(!pres[m]&&(hit[m]>=2||best>=.7)){pres[m]=true;LASTM=m;seen[cur].add(m);const i=itemOf(o,m),n=porCaja&&i.ux?i.ux:1;counts[m]=(counts[m]||0)+n;hist.push({m,n});save();
@@ -545,7 +546,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210200159';
+const APP_V='20261210200243';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
