@@ -130,12 +130,11 @@ function vCargar(){
   <div class="card"><b>Reporte SAP</b><div class="row" style="margin-top:8px"><label class="btn pri">Elegir reportes .XLS<input type="file" id="fSap" multiple hidden></label>
   <label class="row muted">OPL <select id="opl" style="font:inherit;font-size:16px;min-height:44px;border-radius:10px;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="">Detectar solo</option>${OPLS.map(x=>`<option>${x}</option>`).join('')}</select></label>
   <label class="row muted"><input type="checkbox" id="soloBase" checked style="width:22px;height:22px"> Solo SKUs que están en BASE CAJAS</label></div><div id="prev"></div></div>
-  <h2 style="margin-top:24px">Transportes cargados (${list.length})</h2><p class="muted">Para pasar un transporte a otro teléfono: toca <b>QR</b> y el auxiliar o verificador lo escanea con “Recibir transporte”.</p>
-  ${list.length?list.map(o=>`<div class="card row" style="justify-content:space-between"><div><b>${esc(o.transporte)}</b> · ${esc(o.operador)} · ${esc(o.vehiculo)}<br><span class="muted">${o.items.length} SKUs · ${esc(o.fecha)}</span> <span class="tag t-${esc(o.estado)}">${esc(ESTADO[o.estado]||o.estado)}</span></div><div class="row"><button class="pri" data-oqr="${esc(o.transporte)}">QR</button><button class="dang" data-del="${esc(o.transporte)}">Borrar</button></div></div>`).join(''):'<p class="muted">Aún no hay transportes. Sube un reporte arriba.</p>'}`;
+  <h2 style="margin-top:24px">Transportes cargados (${list.length})</h2>
+  ${list.length?list.map(o=>`<div class="card row" style="justify-content:space-between"><div><b>${esc(o.transporte)}</b> · ${esc(o.operador)} · ${esc(o.vehiculo)}<br><span class="muted">${o.items.length} SKUs · ${esc(o.fecha)}</span> <span class="tag t-${esc(o.estado)}">${esc(ESTADO[o.estado]||o.estado)}</span></div><button class="dang" data-del="${esc(o.transporte)}">Borrar</button></div>`).join(''):'<p class="muted">Aún no hay transportes. Sube un reporte arriba.</p>'}`;
   $('#fBase').onchange=async e=>{try{base=await parseBase(e.target.files[0]);ls.set('baseCajas',base);toast('BASE CAJAS cargada: '+Object.keys(base).length+' SKUs');vCargar()}catch(x){toast(x.message,1)}};
   $('#fSap').onchange=async e=>{try{let lines=[];for(const f of e.target.files){const L=parseSAP(await fileRows(f),f.name);const fo=$('#opl').value;if(fo)L.forEach(l=>l.op=fo);lines=lines.concat(L)}preview=lines;showPrev()}catch(x){toast(x.message,1)}};
   $('#soloBase').onchange=showPrev;if(preview)showPrev();
-  document.querySelectorAll('[data-oqr]').forEach(b=>b.onclick=()=>orderQR(b.dataset.oqr));
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>sheet(`<h2>¿Borrar transporte ${esc(b.dataset.del)}?</h2><p class="muted">Se borran también los conteos de alistador y verificador.</p><div class="row"><button class="dang" id="ok">Sí, borrar</button><button id="no">Cancelar</button></div>`)||($('#no').onclick=close,$('#ok').onclick=async()=>{const t=b.dataset.del;await Promise.all([db.doc('ordenes/'+t).delete(),db.doc('conteos/'+t+'_A').delete(),db.doc('conteos/'+t+'_V').delete()]);close();toast('Borrado')}));
 }
 function showPrev(){if(!preview)return;const sb=$('#soloBase').checked;if(sb&&!base){$('#prev').innerHTML='<p class="dang">Primero carga la BASE CAJAS o desmarca la casilla.</p>';return}
@@ -151,9 +150,8 @@ function vLista(m){
   $('#main').innerHTML=`<h2>${m==='A'?'Verificación del auxiliar':'Verificación final (verificador)'}</h2>
   ${ses?`<div class="card row" style="justify-content:space-between"><span>Ingresaste como <b>${esc(ses.nombre)}</b></span><button id="salir">Salir</button></div>`:`<label class="muted" for="nom">Tu nombre</label><input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Nombre y apellido">`}
   <p class="muted" style="margin-top:14px">${m==='A'?'Elige el transporte que alistaste para verificarlo con la cámara.':'Elige el transporte a verificar. Cuenta desde cero; al final escaneas el QR del auxiliar.'}</p>
-  <div class="row" style="margin:6px 0 4px"><button class="pri" id="rcv">Recibir transporte (escanear QR)</button><button id="rcvp">Pegar código</button></div>
   <div class="list">${list.length?list.map(o=>`<div class="card" data-t="${esc(o.transporte)}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(o.transporte)}</b><span class="tag t-${esc(o.estado)}">${esc(m==='A'&&o.estado==='alistado'?'Terminado · ver novedades y QR':ESTADO[o.estado])}</span></div><div style="margin-top:4px">${info(o)}</div></div>`).join(''):'<p class="muted">No hay transportes en esta etapa.</p>'}</div>`;
-  $('#rcv').onclick=()=>scanQR(null);$('#rcvp').onclick=()=>pasteCode(null);$('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));$('#salir')&&($('#salir').onclick=logout);
+  $('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));$('#salir')&&($('#salir').onclick=logout);
   document.querySelectorAll('[data-t]').forEach(c=>c.onclick=()=>{if(m==='A'&&orders[c.dataset.t].estado==='alistado')return novSheet(c.dataset.t);if(!(ls.get('nombre')||'').trim()){toast('Escribe tu nombre primero',1);$('#nom').focus();return}startWork(c.dataset.t,m)});
 }
 
@@ -343,7 +341,7 @@ function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display
 function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}stopWork();route()}
 
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210173135';
+const APP_V='20261210173234';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
