@@ -145,9 +145,9 @@ function vLista(m){
   $('#main').innerHTML=`<h2>${m==='A'?'Verificación del auxiliar':'Verificación final (verificador)'}</h2>
   ${ses?`<div class="card row" style="justify-content:space-between"><span>Ingresaste como <b>${esc(ses.nombre)}</b></span><button id="salir">Salir</button></div>`:`<label class="muted" for="nom">Tu nombre</label><input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Nombre y apellido">`}
   <p class="muted" style="margin-top:14px">${m==='A'?'Elige el transporte que alistaste para verificarlo con la cámara.':'Elige el transporte a verificar. Cuenta desde cero; al final escaneas el QR del auxiliar.'}</p>
-  <div class="list">${list.length?list.map(o=>`<div class="card" data-t="${esc(o.transporte)}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(o.transporte)}</b><span class="tag t-${esc(o.estado)}">${esc(m==='A'&&o.estado==='alistado'?'Terminado · ver QR':ESTADO[o.estado])}</span></div><div style="margin-top:4px">${info(o)}</div></div>`).join(''):'<p class="muted">No hay transportes en esta etapa.</p>'}</div>`;
+  <div class="list">${list.length?list.map(o=>`<div class="card" data-t="${esc(o.transporte)}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(o.transporte)}</b><span class="tag t-${esc(o.estado)}">${esc(m==='A'&&o.estado==='alistado'?'Terminado · ver novedades y QR':ESTADO[o.estado])}</span></div><div style="margin-top:4px">${info(o)}</div></div>`).join(''):'<p class="muted">No hay transportes en esta etapa.</p>'}</div>`;
   $('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));$('#salir')&&($('#salir').onclick=logout);
-  document.querySelectorAll('[data-t]').forEach(c=>c.onclick=()=>{if(m==='A'&&orders[c.dataset.t].estado==='alistado')return qrSheet(c.dataset.t);if(!(ls.get('nombre')||'').trim()){toast('Escribe tu nombre primero',1);$('#nom').focus();return}startWork(c.dataset.t,m)});
+  document.querySelectorAll('[data-t]').forEach(c=>c.onclick=()=>{if(m==='A'&&orders[c.dataset.t].estado==='alistado')return novSheet(c.dataset.t);if(!(ls.get('nombre')||'').trim()){toast('Escribe tu nombre primero',1);$('#nom').focus();return}startWork(c.dataset.t,m)});
 }
 
 /* ---------- trabajo: alistar / verificar ---------- */
@@ -189,12 +189,22 @@ function setN(i,v,draw){v=Math.max(0,v);const prev=counts[i.m]||0;counts[i.m]=v;
   else if(v===i.q&&prev!==i.q)toast('SKU completo ✓');
   draw();renderWorkBg()}
 function renderWorkBg(){const s=$('#sheet').classList.contains('on');if(!s)renderWork()}
+function nov(o,c){const f=[],sb=[];for(const i of o.items){const n=c[i.m]||0;if(n<i.q)f.push([i,i.q-n,n]);else if(n>i.q)sb.push([i,n-i.q,n])}
+  const ln=([i,d,n])=>`<div class="sku" style="cursor:default"><div><b>${esc(i.d)}</b><br><span class="muted">${esc(i.m)} · pedido ${i.q} · contado ${n}</span></div><div class="q">${d} u${i.ux&&d>=i.ux?'<br><small>'+cajas(d,i.ux)+'</small>':''}</div></div>`;
+  const html=`<h3 style="margin:14px 0 4px;color:var(--bad)">Faltan (${f.length} SKUs · ${f.reduce((a,x)=>a+x[1],0)} u)</h3>${f.map(ln).join('')||'<p class="muted">No falta nada.</p>'}
+  <h3 style="margin:14px 0 4px;color:var(--warn)">Sobran (${sb.length} SKUs · ${sb.reduce((a,x)=>a+x[1],0)} u)</h3>${sb.map(ln).join('')||'<p class="muted">No sobra nada.</p>'}`;
+  const txt=`NOVEDADES transporte ${o.transporte} · Viaje ${o.viaje||1} · ${o.vehiculo}\n`+(f.length?'FALTAN:\n'+f.map(([i,d])=>`- ${i.d} (${i.m}): faltan ${d} u`).join('\n')+'\n':'')+(sb.length?'SOBRAN:\n'+sb.map(([i,d])=>`- ${i.d} (${i.m}): sobran ${d} u`).join('\n'):'')+(f.length||sb.length?'':'Sin novedades: todo cuadra.');
+  return{html,txt,n:f.length+sb.length}}
+async function shareTxt(t){try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Copiado')}}catch(e){}}
 function finSheet(){const o=orders[cur];const dif=o.items.filter(i=>(counts[i.m]||0)!==i.q);
-  sheet(`<h2>Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</h2>${dif.length?`<p class="dang"><b>${dif.length} SKUs no cuadran con el pedido:</b></p>${dif.map(i=>`<div class="muted">${esc(i.d)}: ${counts[i.m]||0} de ${i.q}</div>`).join('')}`:'<p class="res-ok">Todo cuadra con el pedido.</p>'}
+  sheet(`<h2>Terminar ${mode==='A'?'verificación del auxiliar':'verificación final'}</h2>${dif.length?nov(o,counts).html:'<p class="res-ok">Todo cuadra con el pedido. Sin novedades.</p>'}
   <div class="row" style="margin-top:14px"><button class="pri" id="ok">Confirmar y cerrar</button><button id="no">Seguir contando</button></div>`);
   $('#no').onclick=close;$('#ok').onclick=async()=>{clearTimeout(saveT);saveT=null;const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),fin:Date.now(),act:Date.now()};
     await db.doc('conteos/'+cur+'_'+mode).set(d);await db.doc('ordenes/'+cur).update({estado:mode==='A'?'alistado':'cerrado'});const t=cur,m=mode;close();stopWork();
-    if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();qrSheet(t)}}}
+    if(m==='V'){repSel=t;location.hash='#reporte';route()}else{route();novSheet(t)}}}
+async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
+  sheet(`<h2>Novedades ${esc(t)}</h2><div>${info(o)}</div>${N.n?N.html:'<p class="res-ok" style="font-size:18px">Sin novedades: todo cuadra.</p>'}<div class="row" style="margin-top:14px"><button id="ns">Compartir novedades</button><button class="pri" id="nq">Ver QR para el verificador</button></div>`);
+  $('#ns').onclick=()=>shareTxt(N.txt);$('#nq').onclick=()=>qrSheet(t)}
 
 /* ---------- video en vivo + lectura de texto (OCR) ---------- */
 const STOP=new Set('con los las del por para de la el en y x un una uni und und u cc ml gr g kg lt paq caja cj'.split(' '));
@@ -233,11 +243,11 @@ let repSel=null,repData={};
 async function vReporte(){
   const list=Object.values(orders).sort((a,b)=>b.creado-a.creado);
   if(!repSel||!orders[repSel])repSel=list[0]?.transporte||null;
-  $('#main').innerHTML=`<h2>Reporte de errores por SKU</h2>${list.length?`<select id="rs" style="font:inherit;font-size:16px;min-height:44px;width:100%;border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">${list.map(o=>`<option value="${esc(o.transporte)}" ${o.transporte===repSel?'selected':''}>${esc(o.transporte)} · ${esc(o.vehiculo)} · ${esc(ESTADO[o.estado])}</option>`).join('')}</select><div id="rep"><p class="muted">Cargando…</p></div>`:'<p class="muted">Primero carga el reporte SAP en este teléfono.</p>'}`;
+  $('#main').innerHTML=`<h2>Reporte y novedades</h2>${list.length?`<select id="rs" style="font:inherit;font-size:16px;min-height:44px;width:100%;border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">${list.map(o=>`<option value="${esc(o.transporte)}" ${o.transporte===repSel?'selected':''}>${esc(o.transporte)} · ${esc(o.vehiculo)} · ${esc(ESTADO[o.estado])}</option>`).join('')}</select><div id="rep"><p class="muted">Cargando…</p></div>`:'<p class="muted">Primero carga el reporte SAP en este teléfono.</p>'}`;
   if(!list.length)return;$('#rs').onchange=e=>{repSel=e.target.value;vReporte()};
   const t=repSel;const[a,v]=await Promise.all([db.doc('conteos/'+t+'_A').get(),db.doc('conteos/'+t+'_V').get()]);if(repSel!==t)return;
   const A=a.exists?a.data():null,V=v.exists?v.data():null,o=orders[t];
-  if(!A){$('#rep').innerHTML=`<div class="card"><b>Falta el conteo del auxiliar</b><p class="muted">Pídele al auxiliar que abra su transporte terminado y te muestre el QR, o que te envíe el código.</p><div class="row"><button class="pri" id="qrs">Escanear QR del auxiliar</button><button id="qrp">Pegar código</button></div></div>`+(V?'':'<p class="muted">Tú tampoco has verificado este transporte.</p>');$('#qrs').onclick=()=>scanQR(t);$('#qrp').onclick=()=>pasteCode(t);return}
+  if(!A){const NV=V?nov(o,V.c||{}):null;$('#rep').innerHTML=(NV?`<div class="card"><h2 style="margin:0">Novedades del reconteo</h2><div>${info(o)}</div>${NV.n?NV.html:'<p class="res-ok" style="font-size:18px">Sin novedades: todo cuadra.</p>'}<button id="nsh" style="margin-top:10px">Compartir novedades</button></div>`:'')+`<div class="card"><b>Falta el conteo del auxiliar</b><p class="muted">Para comparar con el auxiliar, pídele que abra su transporte terminado y te muestre el QR, o que te envíe el código.</p><div class="row"><button class="pri" id="qrs">Escanear QR del auxiliar</button><button id="qrp">Pegar código</button></div></div>`+(V?'':'<p class="muted">Tú tampoco has verificado este transporte.</p>');$('#qrs').onclick=()=>scanQR(t);$('#qrp').onclick=()=>pasteCode(t);if(NV)$('#nsh').onclick=()=>shareTxt(NV.txt);return}
   const rows=o.items.map(i=>{const na=A?.c?.[i.m]??0,nv=V?V.c?.[i.m]??0:null;let r,ok=false;
     if(nv===null)r=na===i.q?'Auxiliar OK (falta verificación final)':na<i.q?`Faltan ${i.q-na} (auxiliar)`:`Sobran ${na-i.q} (auxiliar)`;
     else if(na===i.q&&nv===i.q){r='OK';ok=true}
@@ -245,12 +255,13 @@ async function vReporte(){
     else r=nv<i.q?`Faltan ${i.q-nv} al despachar`:`Sobran ${nv-i.q} al despachar`;
     return{i,na,nv,r,ok,err:!(nv===null?na===i.q:na===i.q&&nv===i.q)}});
   const er=rows.filter(x=>x.err).length;const dur=d=>d&&d.fin?Math.round((d.fin-d.inicio)/60000)+' min':'en curso';
-  $('#rep').innerHTML=`<div class="kpis" style="margin:14px 0"><div><b>${rows.length}</b><span class="muted">SKUs</span></div><div><b class="${er?'res-bad':'res-ok'}">${er}</b><span class="muted">SKUs con error</span></div><div><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
+  const NV=nov(o,(V||A).c||{});
+  $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Novedades ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${NV.n?NV.html:'<p class="res-ok" style="font-size:18px">Sin novedades: todo cuadra.</p>'}<button id="nsh" style="margin-top:10px">Compartir novedades</button></div><div class="kpis" style="margin:14px 0"><div><b>${rows.length}</b><span class="muted">SKUs</span></div><div><b class="${er?'res-bad':'res-ok'}">${er}</b><span class="muted">SKUs con error</span></div><div><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
   <p class="muted">Auxiliar: ${esc(A?.quien||'—')} (${dur(A)}) · Verificador: ${esc(V?.quien||'—')} (${V?dur(V):'pendiente'})</p>
   <div class="row" style="margin-bottom:8px"><button id="cp">Copiar para Excel</button><button id="sh">Compartir</button><label class="row muted"><input type="checkbox" id="soloErr" style="width:22px;height:22px"> Solo errores</label></div>
   <table class="stack"><thead><tr><th>SKU</th><th>Descripción</th><th class="n">Pedido</th><th class="n">Auxiliar</th><th class="n">Verificador</th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table>`;
   const draw=()=>{const se=$('#soloErr').checked;$('#tb').innerHTML=rows.filter(x=>!se||x.err).map(x=>`<tr><td>${esc(x.i.m)}</td><td>${esc(x.i.d)}</td><td class="n">${x.i.q}</td><td class="n">${x.na}</td><td class="n">${x.nv??'—'}</td><td class="${x.err?'res-bad':'res-ok'}">${esc(x.r)}</td></tr>`).join('')};
-  $('#soloErr').onchange=draw;draw();
+  $('#soloErr').onchange=draw;draw();$('#nsh').onclick=()=>shareTxt(NV.txt);
   $('#sh').onclick=async()=>{const txt=`Transporte ${t} (${o.vehiculo})\nAlistó: ${A?.quien||'-'} · Verificó: ${V?.quien||'-'}\nSKUs con error: ${er} de ${rows.length}\n`+rows.filter(x=>x.err).map(x=>`- ${x.i.d} (${x.i.m}): pedido ${x.i.q}, alistó ${x.na}, verificó ${x.nv??'-'} → ${x.r}`).join('\n');try{if(navigator.share)await navigator.share({title:'Reporte '+t,text:txt});else{await navigator.clipboard.writeText(txt);toast('Copiado')}}catch(e){}};
   $('#cp').onclick=async()=>{const tsv=[['Transporte','Vehiculo','SKU','Descripcion','Pedido','Alistador','Verificador','Resultado'].join('\t'),...rows.map(x=>[t,o.vehiculo,x.i.m,x.i.d,x.i.q,x.na,x.nv??'',x.r].join('\t'))].join('\n');try{await navigator.clipboard.writeText(tsv);toast('Copiado. Pégalo en Excel.')}catch(e){toast('No se pudo copiar',1)}}}
 
