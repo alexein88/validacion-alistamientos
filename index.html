@@ -119,7 +119,7 @@ window.addEventListener('hashchange',route);
 function vCargar(){
   const list=Object.values(orders).sort((a,b)=>b.creado-a.creado);
   $('#main').innerHTML=`<h2>Cargar alistamiento</h2>
-  <p class="muted">Sube el reporte SAP "Alistamiento T3" de Logex o Alvarez (.XLS) que te llegó por correo. Se ignora la cerveza (ZEV1). Cada teléfono (alistador y verificador) sube el mismo archivo.</p>
+  <p class="muted">Sube el reporte SAP "Alistamiento T3" de Logex o Alvarez (.XLS) que te llegó por correo. Se ignora la cerveza (ZEV1). Cada teléfono (auxiliar y verificador) sube el mismo archivo.</p>
   <div class="card"><b>BASE CAJAS</b> <span class="muted">${Object.keys(base).length} SKUs ${ls.get('baseCajas')?'(subida en este teléfono)':'(incluida en la app)'}</span>
   <div class="row" style="margin-top:8px"><label class="btn">Actualizar BASE CAJAS.xlsx<input type="file" id="fBase" accept=".xlsx,.xls" hidden></label></div></div>
   <div class="card"><b>Reporte SAP</b><div class="row" style="margin-top:8px"><label class="btn pri">Elegir reportes .XLS<input type="file" id="fSap" multiple hidden></label>
