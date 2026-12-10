@@ -73,7 +73,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
 .tc .meta{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;margin-top:10px}.tc .meta div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}.tc .meta small{display:block;font-size:11px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.4px}.tc .meta b{font-size:15px;font-variant-numeric:tabular-nums}
 .empty{text-align:center;padding:40px 16px;color:var(--mut)}.empty svg{opacity:.5;margin-bottom:8px}.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
 a.back{display:inline-block;color:var(--acc2);text-decoration:none;font-weight:700;margin:0 0 8px;padding:6px 0}
-.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}.sum b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.sum span{font-size:12px;color:var(--mut);font-weight:600}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:12px}.sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}.sum b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.sum span{font-size:12px;color:var(--mut);font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}.tile{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:132px;transition:transform .1s}.tile:active{transform:scale(.98)}
 .tile svg{color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);border-radius:12px;padding:8px;width:46px;height:46px;margin-bottom:6px}.tile b{font-size:16px;line-height:1.2}.tile span{font-size:13px;color:var(--mut)}.tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
 @media(max-width:430px){.brand small{display:none}h1{font-size:15px}.hd{gap:8px}.brand{gap:8px}.brand svg{width:32px;height:32px}.uchip{padding-right:8px;gap:6px}#uav{width:32px;height:32px;font-size:13px}#rolb{font-size:11px}#rolb b{font-size:13px}}
@@ -101,6 +101,7 @@ const num=s=>{s=String(s||'').trim();if(!s)return 0;return parseFloat(s.replace(
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const ESTADO={pendiente:'Pendiente',alistando:'En verificación auxiliar',alistado:'Listo para verificación final',verificando:'Verificando',cerrado:'Cerrado'};
 let db=null,orders={},cur=null,mode=null,counts={},cdoc=null,saveT=null,preview=null,base=ls.get('baseCajas2')||JSON.parse(document.getElementById('baseCajas').textContent),BASE0={...base},BOV={};
+const vjL=v=>{v=String(v??'').trim();return!v||v==='1'?'Primer viaje':v==='2'?'Recargue':/^\d+$/.test(v)?'Viaje '+v:v};
 function applyBase(){base={...BASE0,...BOV};for(const o of Object.values(orders))for(const i of o.items||[])if(BOV[i.m]){i.ux=+BOV[i.m].ux||0;i.d=BOV[i.m].d||i.d}}
 const cajas=(q,ux)=>{if(!(ux>0)||q<ux)return String(q);const c=Math.floor(q/ux),r=q%ux;return`${q} (${c} caja${c>1?'s':''} completa${c>1?'s':''}${r?' + '+r:''})`};
 function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.background=bad?'var(--bad)':'var(--ok)';e.style.display='block';try{navigator.vibrate&&navigator.vibrate(bad?[80,60,80]:200)}catch(x){}clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
@@ -181,8 +182,8 @@ function vInicio(){const O=Object.values(orders),c=e=>O.filter(o=>e.includes(o.e
 function showPrev(){if(!preview)return;const sb=$('#soloBase').checked;if(sb&&!base){$('#prev').innerHTML='<p class="dang">Primero carga la BASE CAJAS o desmarca la casilla.</p>';return}
   const{arr,excl,cerv}=buildOrders(preview,sb);
   const nu=arr.filter(o=>!orders[o.transporte]).length,up=arr.filter(o=>orders[o.transporte]&&JSON.stringify(orders[o.transporte].items)!==JSON.stringify(o.items)).length,sc=arr.length-nu-up;
-  const v1=arr.filter(o=>(+o.viaje||1)<=1).length,v2=arr.length-v1,sinO=arr.filter(o=>!o.operador).length;
-  $('#prev').innerHTML=`<div class="sum"><div><b>${arr.length}</b><span>Transportes</span></div><div><b>${v1}</b><span>Primer viaje</span></div><div><b style="color:var(--warn)">${v2}</b><span>Recargue</span></div></div>
+  const VG={};for(const o of arr){const k=vjL(o.viaje);VG[k]=(VG[k]||0)+1}const sinO=arr.filter(o=>!o.operador).length,sinV=new Set(preview.map(l=>l.t).filter(t=>t&&!arr.some(o=>o.transporte===t))).size;
+  $('#prev').innerHTML=`<div class="sum"><div><b>${arr.length}</b><span>Transportes</span></div>${Object.entries(VG).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div><b${k==='Primer viaje'?'':' style="color:var(--warn)"'}>${n}</b><span>${esc(k)}</span></div>`).join('')}<div><b style="color:var(--mut)">${sinV}</b><span>Sin víveres (no se suben)</span></div></div>
   <p class="muted" style="margin:6px 0">${nu} nuevos${up?' · '+up+' se actualizan':''}${sc?' · '+sc+' sin cambios':''}</p>${sinO?`<p class="dang" style="margin:6px 0">${sinO} sin OPL reconocido</p>`:''}
   <div class="row" style="flex-wrap:nowrap"><button class="pri" id="pub" style="flex:1;min-height:56px;font-size:18px" ${nu+up?'':'disabled'}>Confirmar</button><button id="pcan" style="min-height:56px">Cancelar</button></div>`;
   $('#pcan').onclick=()=>{preview=null;vCargar()};
@@ -203,7 +204,7 @@ function vLista(m){
   const nal=o=>{const g=all.concat(Object.values(orders).filter(x=>!all.includes(x))).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort((a,b)=>a.localeCompare(b));return(g.indexOf(o.transporte)+1)+'/'+g.length};
   const draw=()=>{const q=norm(LF.q);const L=all.filter(o=>(!LF.st||grp(o)===LF.st)&&(!LF.opl||(o.operador||'OPL ?')===LF.opl)&&(!q||norm(o.transporte+' '+o.vehiculo+' '+(o.operador||'')).includes(q)));
     $('#tl').innerHTML=L.length?L.map(o=>`<div class="card tc" style="--st:${col[grp(o)]}" data-t="${esc(o.transporte)}" role="button" tabindex="0">
-      <div class="top"><div><div class="tr">${esc(o.vehiculo||o.transporte)}</div><div class="muted">${esc(o.operador||'OPL ?')} · Alist. ${nal(o)} · ${(+o.viaje||1)>1?'<b style="color:var(--warn)">Recargue</b>':'Primer viaje'}</div></div><span class="pill">${lbl(o)}</span></div>
+      <div class="top"><div><div class="tr">${esc(o.vehiculo||o.transporte)}</div><div class="muted">${esc(o.operador||'OPL ?')} · Alist. ${nal(o)} · ${vjL(o.viaje)==='Primer viaje'?'Primer viaje':'<b style="color:var(--warn)">'+esc(vjL(o.viaje))+'</b>'}</div></div><span class="pill">${lbl(o)}</span></div>
       <div class="meta"><div><small>Transporte</small><b>${esc(o.transporte)}</b></div><div><small>SKUs</small><b>${o.items.length}</b></div><div><small>Cajas</small><b>${cj(o)}</b></div></div></div>`).join('')
       :`<div class="empty"><svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16l16-8 16 8v16l-16 8-16-8z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 16l16 8 16-8M24 24v16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>${all.length?'Sin resultados':'Sin transportes pendientes'}</b>${all.length?'Cambia el filtro o la búsqueda.':'Aparecerán aquí cuando se cargue el despacho.'}</div>`;
     document.querySelectorAll('.kp3 button').forEach(b=>b.classList.toggle('on',b.dataset.k===LF.st));document.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('on',b.dataset.o===LF.opl));
@@ -467,7 +468,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210191050';
+const APP_V='20261210191253';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
