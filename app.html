@@ -64,7 +64,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
 #rolb{font-size:12px;line-height:1.15;text-align:left}#rolb b{display:block;font-size:14px}
 .menu{position:absolute;z-index:8;right:0;top:54px;width:min(290px,92vw);padding:8px;box-shadow:0 12px 32px #0005;color:var(--ink)}
 .menu a{text-decoration:none}.menu a,.menu button{width:100%;justify-content:flex-start;margin:3px 0}.menu .who{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
-.kp3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}.kp3 button{flex-direction:column;align-items:flex-start;gap:0;padding:10px 12px;border-radius:12px;text-align:left;min-height:70px}
+.kp3{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0 12px}.kp3 button{flex-direction:column;align-items:flex-start;gap:0;padding:10px 12px;border-radius:12px;text-align:left;min-height:70px}
 .kp3 b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.kp3 span{font-size:12px;color:var(--mut);font-weight:600}.kp3 .on{outline:2px solid var(--acc2);outline-offset:-2px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:8px 0}.chips button{flex:none;min-height:36px;padding:4px 14px;border-radius:99px;font-size:14px}.chips .on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .tc{position:relative;padding:14px 14px 14px 18px;overflow:hidden;transition:transform .1s}.tc:active{transform:scale(.99)}.tc::before{content:'';position:absolute;inset:0 auto 0 0;width:6px;background:var(--st)}
@@ -165,14 +165,14 @@ function showPrev(){if(!preview)return;const sb=$('#soloBase').checked;if(sb&&!b
 
 let LF={st:'',opl:'',q:''};
 function vLista(m){
-  const ok=m==='A'?['pendiente','alistando','alistado']:['pendiente','alistado','verificando'];
+  const ok=m==='A'?['pendiente','alistando']:['alistado','verificando'];
   const all=Object.values(orders).filter(o=>ok.includes(o.estado)).sort((a,b)=>(a.operador||'').localeCompare(b.operador||'')||a.transporte.localeCompare(b.transporte));
   const grp=o=>m==='A'?(o.estado==='pendiente'?'p':o.estado==='alistando'?'c':'l'):(o.estado==='verificando'?'c':o.estado==='alistado'?'p':'e');
   const lbl=o=>m==='A'?{p:'Pendiente',c:'En curso',l:'Terminado'}[grp(o)]:{p:'Por verificar',c:'En curso',e:'Esperando auxiliar'}[grp(o)];
   const col={p:'var(--acc2)',c:'var(--warn)',l:'var(--ok)',e:'var(--mut)'};
-  const K=m==='A'?[['p','Pendientes'],['c','En curso'],['l','Terminados']]:[['p','Por verificar'],['c','En curso'],['e','Esperando']];
+  const K=[['p',m==='A'?'Pendientes':'Por verificar'],['c','En curso']];
   const ord={p:0,c:1,l:2,e:3};all.sort((a,b)=>ord[grp(a)]-ord[grp(b)]);const opls=[...new Set(all.map(o=>o.operador||'OPL ?'))];
-  if(LF.opl&&!opls.includes(LF.opl))LF.opl='';
+  if(LF.opl)LF.opl='';LF.q='';
   const cj=o=>{let n=0;for(const i of o.items)if(i.ux>0)n+=Math.floor(i.q/i.ux);return n};
   const nal=o=>{const g=all.concat(Object.values(orders).filter(x=>!all.includes(x))).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort((a,b)=>a.localeCompare(b));return(g.indexOf(o.transporte)+1)+'/'+g.length};
   const draw=()=>{const q=norm(LF.q);const L=all.filter(o=>(!LF.st||grp(o)===LF.st)&&(!LF.opl||(o.operador||'OPL ?')===LF.opl)&&(!q||norm(o.transporte+' '+o.vehiculo+' '+(o.operador||'')).includes(q)));
@@ -185,8 +185,6 @@ function vLista(m){
   $('#main').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Despachos</h2><span class="muted">${new Date().toLocaleDateString('es-EC',{weekday:'short',day:'2-digit',month:'short'})}</span></div>
   ${ses?'':`<input type="text" id="nom" value="${esc(ls.get('nombre')||'')}" placeholder="Tu nombre" style="margin-top:8px">`}
   <div class="kp3">${K.map(([k,t])=>`<button data-k="${k}" style="--st:${col[k]}"><b style="color:${col[k]}">${all.filter(o=>grp(o)===k).length}</b><span>${t}</span></button>`).join('')}</div>
-  ${all.length>3?`<input type="search" id="tq" placeholder="Buscar placa o transporte" value="${esc(LF.q)}">`:''}
-  ${opls.length>1?`<div class="chips"><button data-o="">Todos</button>${opls.map(x=>`<button data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
   <div class="list" id="tl"></div>`;
   $('#nom')&&($('#nom').oninput=e=>ls.set('nombre',e.target.value.trim()));
   $('#tq')&&($('#tq').oninput=e=>{LF.q=e.target.value;draw()});
@@ -443,7 +441,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261210185230';
+const APP_V='20261210185420';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
