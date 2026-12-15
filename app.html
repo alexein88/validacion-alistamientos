@@ -502,16 +502,28 @@ async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const inO=new Set(
         if(inO.has(m))for(const ang of [90,270]){const w=im.naturalWidth,h=im.naturalHeight,cv=document.createElement('canvas');cv.width=h;cv.height=w;const x=cv.getContext('2d');x.translate(h/2,w/2);x.rotate(ang*Math.PI/180);x.drawImage(im,-w/2,-h/2);E.push(emb(cv))}
         await new Promise(r=>setTimeout(r,0))}if(x.at>=0)idbSet(key,E)}
     REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n);const g=document.getElementById('vdg');if(g&&live&&!REF.length)g.textContent='⏳ Preparando videos '+n+' de '+L.length+' (solo la 1ª vez)…'}
-  REF=out;MU=null;WIN=[]}catch(e){REF=[]}}
+  REF=out;MU=null;WIN=[];CLS=null}catch(e){REF=[]}}
 let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.55;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
   /* 15-dic: embeddings CENTRADOS (se resta el promedio de todas las referencias: quita fondo/iluminación comunes) + voto de 3 vecinos + ventana de 8 lecturas.
      Medido con los 120 videos: con 3 de 3 vecinos casi nunca acepta un producto ajeno (~0,5% por lectura). */
   if(!MU){const d=REF[0].e.length;MU=new Float32Array(d);for(const r of REF)if(r.e)for(let i=0;i<d;i++)MU[i]+=r.e[i]/REF.length}
-  for(const r of REF)if(!r.c)r.c=cn(r.e);const q=cn(emb(c)),L=[];for(const r of REF){let d=0;for(let i=0;i<q.length;i++)d+=q[i]*r.c[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
-  const t3=L.slice(0,3),vc={};for(const x of t3)vc[x[0]]=(vc[x[0]]||0)+1;const OI=new Set((orders[cur]?.items||[]).map(i=>i.m)),fw=Object.entries(vc).find(x=>x[1]>=3||(x[1]>=2&&OI.has(x[0])&&t3[0][0]===x[0]));/* SKU del pedido: 1º y 2 de 3; ajeno: 3 de 3 *//* los 3 vecinos del mismo SKU (antes 2 de 3: registraba SKUs no mostrados) */WIN.push(fw?fw[0]:null);if(WIN.length>8)WIN.shift();
+  const er=emb(c),OI=new Set((orders[cur]?.items||[]).map(i=>i.m));let fw=null,L=[],q=null;
+  if(CLS){/* MODELO ENTRENADO con los videos (15-dic): por lectura ~65% acierta, 0% confunde SKUs del pedido, ~0,7% acepta producto ajeno */
+    const p=tf.tidy(()=>CLS.model.predict(tf.tensor2d([Array.from(er)])).dataSync());const s=Array.from(p,(v,j)=>[CLS.ms[j],v]).sort((a,b)=>b[1]-a[1]);L=s;
+    if(s[0][1]>=(OI.has(s[0][0])?2:3)*s[1][1])fw=[s[0][0]]}
+  else{for(const r of REF)if(!r.c&&r.e)r.c=cn(r.e);q=cn(er);for(const r of REF){if(!r.c)continue;let d=0;for(let i=0;i<q.length;i++)d+=q[i]*r.c[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
+  const t3=L.slice(0,3),vc={};for(const x of t3)vc[x[0]]=(vc[x[0]]||0)+1;fw=Object.entries(vc).find(x=>x[1]>=3||(x[1]>=2&&OI.has(x[0])&&t3[0][0]===x[0]))}/* SKU del pedido: 1º y 2 de 3; ajeno: 3 de 3 *//* los 3 vecinos del mismo SKU (antes 2 de 3: registraba SKUs no mostrados) */WIN.push(fw?fw[0]:null);if(WIN.length>8)WIN.shift();
   const wc={};for(const x of WIN)if(x)wc[x]=(wc[x]||0)+1;const W=Object.entries(wc).sort((a,b)=>b[1]-a[1]),b1=W[0],b2=W[1];
   const m=b1&&b1[1]>=3&&!(b2&&b2[1]>=2)?b1[0]:null;IMI={fw:fw?fw[0]:null,m:b1?b1[0]:L[0]?.[0],cnt:b1?b1[1]:0,s:L[0]?.[1]||0,ok:!!m,dud:b1&&b2&&b2[1]>=2?b2[0]:null,c:q};return m}
-let MU=null,WIN=[];function cn(e){const v=new Float32Array(e.length);let s=0;for(let i=0;i<e.length;i++){v[i]=e[i]-MU[i];s+=v[i]*v[i]}s=Math.sqrt(s)||1;for(let i=0;i<e.length;i++)v[i]/=s;return v}
+let MU=null,WIN=[],CLS=null,CLSK='';
+/* entrena un clasificador (1 capa softmax) sobre las referencias; se guarda en el teléfono y solo se reentrena si cambian los videos */
+async function trainCls(dg){try{const R=REF.filter(r=>r.e);const ms=[...new Set(R.map(r=>r.m))].sort();if(ms.length<2)return;let h=5381;const hs=Object.keys(REFC).sort().map(m=>REFC[m].k).join(';')+'#'+R.length;for(let i=0;i<hs.length;i++)h=(h*33+hs.charCodeAt(i))>>>0;const key='W1|'+h+'|'+ms.length+'|'+R.length;
+  if(CLS&&CLSK===key)return;const idx=Object.fromEntries(ms.map((m,i)=>[m,i])),dim=R[0].e.length;
+  const model=tf.sequential({layers:[tf.layers.dense({inputShape:[dim],units:ms.length,activation:'softmax'})]});
+  const W=await idbGet(key);if(W&&W.k&&W.k.length===dim*ms.length){model.layers[0].setWeights([tf.tensor2d(W.k,[dim,ms.length]),tf.tensor1d(W.b)])}
+  else{dg&&dg('🧠 Entrenando con tus videos… (solo la 1ª vez, ~30 s)');model.compile({optimizer:tf.train.adam(0.005),loss:'categoricalCrossentropy'});const X=tf.tensor2d(R.map(r=>Array.from(r.e))),Y=tf.oneHot(tf.tensor1d(R.map(r=>idx[r.m]),'int32'),ms.length);
+    await model.fit(X,Y,{epochs:80,batchSize:64,shuffle:true,verbose:0});X.dispose();Y.dispose();const[k,b]=model.layers[0].getWeights();idbSet(key,{k:await k.data(),b:await b.data()})}
+  CLS={model,ms};CLSK=key;WIN=[]}catch(e){CLS=null}}function cn(e){const v=new Float32Array(e.length);let s=0;for(let i=0;i<e.length;i++){v[i]=e[i]-MU[i];s+=v[i]*v[i]}s=Math.sqrt(s)||1;for(let i=0;i<e.length;i++)v[i]/=s;return v}
 let IMRUN=0;
 let IMLAST=null;
 let LASTM=null,seen={},lastSeen='',t0=0,pres={},miss={},porCaja=false,hist=[],hit={},actx=null,BOX=null,EAN={},bdet=null,TRK=[],lastBC=0,UNK={};
@@ -575,7 +587,7 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};
   const nv=o.items.length;dg(mnet?'⏳ Preparando…':'⏳ Cargando reconocimiento (la 1ª vez tarda ~30 s)…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
-  if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
+  if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;trainCls(dg).then(()=>{if(CLS&&live&&$('#vst'))$('#vst').textContent='🧠 Modelo listo. Pasa cada producto dentro del recuadro.'});
   const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Pasa cada producto por el recuadro y sácalo: suma +1 cada vez que entra. Si se queda quieto no vuelve a contar. Al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;WIN=[];IMN=0;LRN={};LCNT={};LFW={};ARM={};iLoop()}
 /* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
 let LRN={},LCNT={},LFW={},ARM={};let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
@@ -777,7 +789,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215221419';
+const APP_V='20261215221632';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
