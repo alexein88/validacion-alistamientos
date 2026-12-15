@@ -149,6 +149,23 @@ a.back{background:light-dark(#111,#ffc4001f);color:light-dark(var(--y),var(--y))
 input:focus-visible,button:focus-visible,.btn:focus-visible{outline-color:var(--y)}
 .p1{background:var(--y);color:#111}
 .nday{width:100%;justify-content:flex-start;text-align:left;gap:14px;padding:14px 16px;margin-top:10px;border-radius:var(--r);min-height:72px;border:1px dashed color-mix(in srgb,var(--bad) 50%,var(--line));color:var(--bad)}.nday span{display:flex;flex-direction:column}.nday b{font-size:16.5px}.nday small{color:var(--mut);font-weight:500;font-size:13px}
+
+/* ===== Interacción: animaciones suaves ===== */
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes sheetIn{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+#main.anim>*{animation:up .28s ease-out both}
+.anim .tiles .tile,.anim .list .tc,.anim .kstrip a,.anim .kp3 button,.anim .wl .wr,.sheet .kpis div{animation:up .32s ease-out both}
+.tiles .tile:nth-child(2),.list .tc:nth-child(2),.wl .wr:nth-child(2){animation-delay:.04s}.tiles .tile:nth-child(3),.list .tc:nth-child(3),.wl .wr:nth-child(3){animation-delay:.08s}.tiles .tile:nth-child(4),.list .tc:nth-child(4),.wl .wr:nth-child(4){animation-delay:.12s}.tiles .tile:nth-child(n+5),.list .tc:nth-child(n+5),.wl .wr:nth-child(n+5){animation-delay:.16s}
+.anim .kstrip b,.anim .kp3 b,.sheet .kpis b,.anim .kpis b,.anim .ring b{animation:pop .4s ease-out both .1s}
+.sheet.on>div{animation:sheetIn .25s cubic-bezier(.2,.8,.2,1)}
+.tile,.tc,.wr{transition:transform .12s,box-shadow .15s,background .15s}
+.tile:hover,.tc:hover{transform:translateY(-2px);box-shadow:0 8px 22px #0000001a}
+.wr:active{background:color-mix(in srgb,var(--y) 14%,transparent)}
+.tile:active,.tc:active{transform:scale(.97);border-color:var(--y)}
+.pri:active{filter:brightness(.95)}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -212,7 +229,8 @@ function buildOrders(lines,soloBase){
 /* ---------- vistas ---------- */
 function nAl(o){const g=Object.values(orders).filter(x=>(x.operador||'')===(o.operador||'')).map(x=>x.transporte).sort();const i=g.indexOf(o.transporte);return i<0?'':`<span class="tag" style="color:var(--ink)">Alistamiento ${i+1}/${g.length}</span> `}
 function info(o){let cj=0;for(const i of o.items)if(i.ux>0)cj+=Math.floor(i.q/i.ux);return`<span class="tag" style="color:var(--ink);font-weight:800">${esc(o.operador||'OPL ?')}</span> ${nAl(o)}<span class="vj${vjL(o.viaje)==='VIAJE 1'?'':' v2'}" style="font-size:12px;padding:1px 8px">${esc(vjL(o.viaje))}</span> <span class="muted">${esc(o.vehiculo)} · <b style="color:var(--ink)">${o.items.length} SKUs</b> · <b style="color:var(--ink)">${cj?cj+' cajas completas':'sin cajas completas'}</b></span>`}
-function route(){if(PERS&&!ses){$('#menuw').hidden=true;$('#rolb').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||(ses?.up?'#inicio':'#cargar')).slice(1);if(ses){const ok=ses.up?['inicio','cargar','fotos','base','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=false;$('#mopts').hidden=!ses.up;$('#mout').hidden=false;$('#rolb').hidden=false;const nw=String(ses.nombre).split(' ').filter(Boolean),rl=ses.rol==='A'?'Auxiliar':'Controlador';$('#uav').textContent=((nw[0]||'?')[0]+((nw[2]||nw[1]||'')[0]||'')).toUpperCase();$('#rolb').innerHTML=`Verificación<b>${rl}</b>`;$('#mwho').hidden=false;$('#mwho').innerHTML=`<b>${esc(ses.nombre)}</b><br><span class="muted">Verificación ${rl}</span>`;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.up?'inicio':ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
+let ANT;function anim(){const m=document.getElementById('main');m.classList.add('anim');clearTimeout(ANT);ANT=setTimeout(()=>m.classList.remove('anim'),700)}
+function route(){anim();if(PERS&&!ses){$('#menuw').hidden=true;$('#rolb').hidden=true;return vLogin()}if(!ses)$('#menuw').hidden=false;let h=(location.hash||(ses?.up?'#inicio':'#cargar')).slice(1);if(ses){const ok=ses.up?['inicio','cargar','fotos','base','alistar','verificar','reporte']:(ses.rol==='A'?['alistar']:['verificar','reporte']);$('#menuw').hidden=false;$('#mopts').hidden=!ses.up;$('#mout').hidden=false;$('#rolb').hidden=false;const nw=String(ses.nombre).split(' ').filter(Boolean),rl=ses.rol==='A'?'Auxiliar':'Controlador';$('#uav').textContent=((nw[0]||'?')[0]+((nw[2]||nw[1]||'')[0]||'')).toUpperCase();$('#rolb').innerHTML=`Verificación<b>${rl}</b>`;$('#mwho').hidden=false;$('#mwho').innerHTML=`<b>${esc(ses.nombre)}</b><br><span class="muted">Verificación ${rl}</span>`;$('#menul').hidden=true;if(!ok.includes(h)){h=ses.up?'inicio':ses.rol==='A'?'alistar':'verificar';history.replaceState(null,'','#'+h)}document.querySelectorAll('#nav a').forEach(a=>a.style.display=ok.includes(a.getAttribute('href').slice(1))?'':'none')}document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
   if(cur&&(h==='alistar'||h==='verificar')&&mode===(h==='alistar'?'A':'V'))return renderWork();
   stopWork();({inicio:vInicio,fotos:vFotos,base:vBase,cargar:vCargar,alistar:()=>vLista('A'),verificar:()=>vLista('V'),reporte:vReporte}[h]||vCargar)()}
 window.addEventListener('hashchange',route);$('#mout').onclick=()=>{$('#menul').hidden=true;logout()};$('#menub').onclick=e=>{e.stopPropagation();$('#menul').hidden=!$('#menul').hidden};document.addEventListener('click',e=>{if(!e.target.closest('#menuw'))$('#menul').hidden=true});
@@ -312,7 +330,7 @@ function vLista(m){
 
 /* ---------- trabajo: alistar / verificar ---------- */
 let unsubC=null;
-async function startWork(t,m){hpush();cur=t;mode=m;counts={};cdoc=null;t0=Date.now();
+async function startWork(t,m){anim();hpush();cur=t;mode=m;counts={};cdoc=null;t0=Date.now();
   const o=orders[t];const st=m==='A'?'alistando':'verificando',me=ses?.nombre||ls.get('nombre')||'';if(o.estado!==st||o['por'+m]!==me)await db.doc('ordenes/'+t).update({estado:st,['por'+m]:me});
   unsubC=db.doc('conteos/'+t+'_'+m).onSnapshot(s=>{if(s.exists){cdoc={...s.data()};if(!saveT)counts={...(cdoc.c||{})}}else if(!s.metadata?.fromCache&&!cdoc){cdoc={c:{},quien:ls.get('nombre'),inicio:Date.now()};}renderWork()},e=>toast('Error de conexión',1));
   renderWork()}
@@ -667,7 +685,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215195104';
+const APP_V='20261215195215';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
