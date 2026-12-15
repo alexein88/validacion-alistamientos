@@ -557,16 +557,18 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   const nv=o.items.length;dg(mnet?'⏳ Preparando…':'⏳ Cargando reconocimiento (la 1ª vez tarda ~30 s)…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
   if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
-  const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Los SKUs reconocidos se registran solos; al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;IMN=0;LRN={};iLoop()}
+  const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Pasa cada producto por el recuadro y sácalo: suma +1 cada vez que entra. Si se queda quieto no vuelve a contar. Al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;IMN=0;LRN={};iLoop()}
 /* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
 let LRN={};let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
   if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);
     if(m&&!o.items.some(i=>i.m===m)){if($('#vlast'))$('#vlast').innerHTML='<span style="color:#ffb4a8;font-size:16px">'+esc(base[m]?.d||m)+' · no está en este pedido</span>'}
     else if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
-      BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+'  ✓'};
+      BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+'  '+(counts[m]||0)+'/'+it.q};
       if(IMI?.e&&(LRN[m]=(LRN[m]||0)+1)<=15&&IMN%2===0)REF.push({m,e:IMI.e});/* aprende de lo reconocido en la sesión */
-      if(!CONF.has(m)){const pc=Math.min(99,Math.round(80+(IMI.s-.68)*80));cdoc=cdoc||{};cdoc.cf={...(cdoc.cf||{}),[m]:pc};cdoc.log=[...(cdoc.log||[]),{t:Date.now(),m,d:it.d,n:it.q,cf:pc,e:pc>=80?'COMPLETO':'REQUIERE VALIDACION'}].slice(-300);seen[cur].add(m);CONF.add(m);counts[m]=it.q;LASTM=m;hist.push({m,n:it.q});save();if($('#vlast'))$('#vlast').innerHTML='✓ '+esc(it.d)}LSEEN[m]=now;updHud()}
+      /* CONTEO POR PASE: +1 cada vez que el producto entra al recuadro después de salir (>0,9 s sin verse); si sigue visible no se vuelve a contar */
+      if(!LSEEN[m]||now-LSEEN[m]>900){const pc=Math.min(99,Math.round(80+(IMI.s-.68)*80)),n=(counts[m]||0)+1,es=n===it.q?'COMPLETO':n>it.q?'SOBRANTE':'EN PROCESO';cdoc=cdoc||{};cdoc.cf={...(cdoc.cf||{}),[m]:Math.max(pc,cdoc.cf?.[m]||0)};cdoc.log=[...(cdoc.log||[]),{t:Date.now(),m,d:it.d,n,cf:pc,e:es}].slice(-500);
+        seen[cur].add(m);CONF.add(m);counts[m]=n;LASTM=m;hist.push({m,n:1});save();if($('#vlast'))$('#vlast').innerHTML='+1 '+esc(it.d)+' · <span style="color:'+(n===it.q?'#7CFFB2':n>it.q?'#ff8a80':'#FFC400')+'">'+n+'/'+it.q+(n===it.q?' ✅':n>it.q?' ⚠ SOBRA':' 🟡')+'</span>'}LSEEN[m]=now;updHud()}
     if(++IMN%3===0&&$('#vdg')){const g=$('#vdg'),it=IMI&&IMI.m?itemOf(o,IMI.m):null,pc=IMI?Math.round(IMI.s*100):0;
       if(IMI?.dud&&!IMI.ok){g.className='vstat mid';g.textContent='⚠ IMAGEN ADICIONAL REQUERIDA: se parece a '+(itemOf(o,IMI.m)?.d||'')+' y '+(itemOf(o,IMI.dud)?.d||'')+'. Acerca el sabor/gramaje.'}
       else if(PEND){g.className='vstat ok';g.textContent='✓ Reconocido: '+itemOf(o,PEND).d}
@@ -754,7 +756,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215213808';
+const APP_V='20261215213937';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
