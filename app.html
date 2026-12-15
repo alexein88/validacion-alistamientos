@@ -758,8 +758,10 @@ async function lookup(ced){if(ced.length===9)ced='0'+ced;const b=await derive(ce
   const key=await crypto.subtle.importKey('raw',b.slice(16,48),'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(r.iv)},key,b64(r.e));return JSON.parse(new TextDecoder().decode(pt))}
 function vLogin(){document.querySelectorAll('#nav a').forEach(a=>a.style.display='none');
   $('#main').innerHTML=`<div class="login"><div class="card"><svg class="lg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#FFC400"/><path d="M10 18l14-7 14 7v14l-14 7-14-7z" fill="#111"/><path d="M10 18l14 7 14-7M24 25v14" stroke="#FFC400" stroke-width="2.4" fill="none"/><path d="M17 31l4 4 9-10" stroke="#2fd47a" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Ingresar</h2><p class="muted sub">Control de despacho · Doble verificación</p>
-  <form id="lf"><input type="password" id="ced" inputmode="numeric" autocomplete="off" placeholder="Cédula"><button class="pri" style="width:100%;margin-top:14px" id="lb">Ingresar</button></form><p id="lm" class="muted" style="text-align:center;min-height:1.5em;margin:12px 0 0"></p></div></div>`;
+  <form id="lf"><input type="password" id="ced" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="Cédula"><button class="pri" style="width:100%;margin-top:14px" id="lb">Ingresar</button></form><p id="lm" class="muted" style="text-align:center;min-height:1.5em;margin:12px 0 0"></p></div></div>`;
   $('#ced').focus();
+  /* ingreso automático: al terminar de escribir la cédula (10 dígitos, u 11 con el 2 del controlador) entra solo, sin cerrar el teclado */
+  let lt=null;$('#ced').oninput=()=>{clearTimeout(lt);const v=$('#ced').value.replace(/\D/g,'');$('#lm').textContent='';if(v.length===10||v.length===11)lt=setTimeout(()=>{if(!$('#lb')?.disabled)$('#lf').requestSubmit()},v.length===11?150:1200)};
   $('#lf').onsubmit=async e=>{e.preventDefault();const v=$('#ced').value.replace(/\D/g,'');if(v.length<6){$('#lm').textContent='Cédula incompleta';return}
     $('#lb').disabled=true;$('#lm').textContent='Validando…';
     try{let p=null,rol='A';if(v.length<=10)p=await lookup(v);if(!p&&v.endsWith('2')){p=await lookup(v.slice(0,-1));rol='V'}
@@ -772,7 +774,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215220122';
+const APP_V='20261215220346';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
