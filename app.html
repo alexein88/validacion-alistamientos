@@ -228,8 +228,8 @@ function buildOrders(lines,soloBase){
   const o={};let excl=0,cerv=0;
   for(const l of lines){const b=base&&base[l.m];/* ZEV1 también trae víveres (ej. AGOGO): solo se descarta lo que no está en la base */if(l.tipo==='ZEV1'&&!b){cerv++;continue}if(soloBase&&!b){excl++;continue}
     const t=o[l.t]||(o[l.t]={transporte:l.t,operador:l.op,fecha:l.fe,vehiculo:l.veh,responsable:l.cond,viaje:l.viaje,transportista:l.transp,peso:0,_e:new Set(),_c:new Set(),items:{}});t.peso+=l.peso||0;t._e.add(l.ent);t._c.add(l.sol);
-    const it=t.items[l.m]||(t.items[l.m]={m:l.m,d:l.d,q:0,ux:b?b.ux:0,tipo:b?b.tipo:'',ent:[]});it.q+=l.q;it.ent.push({e:l.ent,s:l.sol,q:l.q})}
-  const arr=Object.values(o).map(({_e,_c,...t})=>({...t,entregas:_e.size,clientes:_c.size,items:Object.values(t.items).sort((a,b)=>a.d.localeCompare(b.d))}));
+    const it=t.items[l.m]||(t.items[l.m]={m:l.m,d:l.d,q:0,ux:b?b.ux:0,tipo:b?b.tipo:'',ent:[],_i:Object.keys(t.items).length});it.q+=l.q;it.ent.push({e:l.ent,s:l.sol,q:l.q})}
+  const arr=Object.values(o).map(({_e,_c,...t})=>({...t,entregas:_e.size,clientes:_c.size,items:Object.values(t.items).sort((a,b)=>a._i-b._i).map(({_i,...x})=>x)}));/* mismo orden del archivo SAP */
   return{arr,excl,cerv}}
 
 /* ---------- vistas ---------- */
@@ -733,7 +733,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215205344';
+const APP_V='20261215205607';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
