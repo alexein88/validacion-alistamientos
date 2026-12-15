@@ -171,6 +171,7 @@ input:focus-visible,button:focus-visible,.btn:focus-visible{outline-color:var(--
 .vcf-d{display:block;font-size:19px;line-height:1.2;margin:2px 0}.vcf-p{font-size:14px;opacity:.8}.vcf-ok{width:100%;min-height:62px!important;font-size:20px!important;margin:10px 0 8px}
 .vcf-n{display:flex;align-items:baseline;gap:10px;margin:2px 0 6px}.vcf-n span{font-size:13px;opacity:.7}.vcf-n b{font-size:28px;font-variant-numeric:tabular-nums}.vcf-n small{opacity:.8}
 .vcf-g,.vcf-g2{display:flex;gap:6px}.vcf-g button,.vcf-g2 button{flex:1;background:#ffffff14;color:#fff;border-color:#ffffff30;min-height:48px;padding:6px}.vcf-g2{margin-top:6px}.vcf-g2 button:first-child{flex:2;background:#ffffff26}
+.vrc{background:#FFC400;color:#111;border-radius:10px;padding:2px 10px;font-size:17px}.vrc b{font-size:20px}.vstat{display:inline-block;margin-top:6px;padding:6px 12px;border-radius:99px;background:#000c;border:1px solid #fff4;font-size:14px;font-weight:700;max-width:76vw;line-height:1.3}.vstat.ok{background:#0e7c3f;border-color:#7CFFB2}.vstat.mid{background:#FFC400;color:#111;border-color:#FFC400}.vstat.bad{background:#c81e1e;border-color:#ff8a80}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -464,15 +465,16 @@ async function idbSet(k,v){const d=await idb();if(!d)return;try{d.transaction('e
 let REFP=null,REFT=null;
 function prepRefs(o){if(REFP&&REFT===o.transporte)return REFP;REFT=o.transporte;REFP=loadRefs(o);return REFP}
 async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const ss=await Promise.all(o.items.map(i=>db.doc('fotos/'+i.m).get()));if(!ss.some(s=>s.exists)){REF=[];return}await getNet();const out=[];let n=0;
-  for(let j=0;j<ss.length;j++){if(!ss[j].exists)continue;const d=ss[j].data(),m=o.items[j].m,srcs=[d.u,d.c,...(Array.isArray(d.v)?d.v:[])].filter(x=>x&&String(x).startsWith('data:image/')),key=m+'|'+(d.at||0)+'|'+srcs.length;
+  for(let j=0;j<ss.length;j++){if(!ss[j].exists)continue;const d=ss[j].data(),m=o.items[j].m,vv=(Array.isArray(d.v)?d.v:[]),vs=vv.length>10?vv.filter((x,k)=>k%Math.ceil(vv.length/10)===0):vv,srcs=[d.u,d.c,...vs].filter(x=>x&&String(x).startsWith('data:image/')),key=m+'|'+(d.at||0)+'|'+srcs.length;
     let E=REFC[m]?.k===key?REFC[m].e:null;if(!E){const c=await idbGet(key);if(c)E=c}
     if(!E){E=[];for(const src of srcs){const im=new Image();im.src=src;await im.decode();E.push(emb(im));await new Promise(r=>setTimeout(r,0))}idbSet(key,E)}
-    REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n)}
+    REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n);const g=document.getElementById('vdg');if(g&&!live===false&&!REF.length)g.textContent='⏳ Preparando videos '+n+' de '+ss.filter(x=>x.exists).length+'…'}
   REF=out}catch(e){REF=[]}}
-let IMC=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
-  const e=emb(c),L=[];for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
-  /* kNN: los 3 más parecidos deben ser del mismo SKU y >= .65; además debe repetirse en 2 lecturas seguidas */
-  const k=L.slice(0,3);let m=null;if(k.length===3&&k.every(x=>x[0]===k[0][0]&&x[1]>=.65))m=k[0][0];
+let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
+  const e=emb(c),B={};for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];if(!(B[r.m]>=d))B[r.m]=d}
+  const L=Object.entries(B).sort((x,y)=>y[1]-x[1]),s1=L[0]?.[1]||0,s2=L[1]?.[1]||0;
+  /* mejor SKU >= .60 y con ventaja de .03 sobre el segundo; debe repetirse en 2 lecturas seguidas */
+  const m=L[0]&&s1>=.60&&(s1-s2>=.03||L.length===1)?L[0][0]:null;IMI={m:L[0]?.[0],s:s1,ok:!!m};
   const ok=m&&IMLAST===m;IMLAST=m;return ok?m:null}
 let IMLAST=null;
 let LASTM=null,seen={},lastSeen='',t0=0,pres={},miss={},porCaja=false,hist=[],hit={},actx=null,BOX=null,EAN={},bdet=null,TRK=[],lastBC=0,UNK={};
@@ -481,7 +483,7 @@ async function getBD(){if(bdet)return bdet;try{if(!('BarcodeDetector' in window)
 function addCount(o,m,n,bb,src){LASTM=m;seen[cur].add(m);const i=itemOf(o,m);counts[m]=(counts[m]||0)+n;hist.push({m,n});save();const c=counts[m],bad=i.extra||c>i.q;
   lastSeen=(i.extra?'NO CONSTA: ':'')+i.d+'  '+(i.extra?c:c+'/'+i.q)+(n>1?' (+1 caja)':' (+1)');beep(!bad);
   if(bb)BOX={...bb,t:Date.now(),col:bad?'#ff8a80':'#7CFFB2',lab:'+'+n+'  '+i.d+'  '+(i.extra?'NO CONSTA '+c:c+'/'+i.q)};updHud()}
-function updHud(){const o=orders[cur];if(!o)return;const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').textContent=`Confirmados ${o.items.filter(i=>CONF.has(i.m)).length} de ${o.items.length} · OK ${n}`;if($('#vlast'))$('#vlast').hidden=!!PEND;
+function updHud(){const o=orders[cur];if(!o)return;const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').innerHTML=`<span class="vrc">Reconocidos <b>${o.items.filter(i=>seen[cur]?.has(i.m)).length}</b> de ${o.items.length} SKUs</span> <span style="opacity:.8;font-size:14px">· Confirmados ${o.items.filter(i=>CONF.has(i.m)).length}</span>`;if($('#vlast'))$('#vlast').hidden=!!PEND;
   if($('#vlast')&&LASTM){const i=itemOf(o,LASTM),c=counts[LASTM]||0,st=i.extra?['NO CONSTA','#ff8a80']:c===i.q?['COMPLETO','#7CFFB2']:c<i.q?['FALTAN '+(i.q-c),'#ffd27a']:['SOBRAN '+(c-i.q),'#ff8a80'];
     $('#vlast').innerHTML=`<div style="background:#000b;border-radius:14px;padding:10px 12px;border-left:6px solid ${st[1]}"><div style="font-size:12px;opacity:.7;font-weight:600">DETECTADO</div><div style="font-size:18px;font-weight:800;line-height:1.2">${esc(i.d)}</div><div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="font-size:30px;font-weight:800;font-variant-numeric:tabular-nums">${c}${i.extra?'':' / '+i.q}</span><span style="background:${st[1]};color:#111;border-radius:99px;padding:3px 10px;font-weight:800;font-size:13px">${st[0]}</span></div></div>`}const u=Object.keys(UNK).length;if($('#vunk')){$('#vunk').hidden=!u;$('#vunk').textContent='⚠ Asignar '+u+' código'+(u>1?'s':'')+' nuevo'+(u>1?'s':'')}}
 async function bLoop(){const v=$('#vid');if(!live||!v)return;
@@ -520,7 +522,7 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
   <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
   <div style="position:absolute;inset:0 0 auto 0;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#000c,#0000);display:flex;justify-content:space-between;align-items:center;gap:8px">
-   <div><b id="vcnt" style="font-size:18px">Completos ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b><div id="vdg" style="font-size:12px;opacity:.85;margin-top:4px;max-width:70vw;line-height:1.3">Lector: cargando…</div></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6;flex:none;white-space:nowrap">Cerrar</button></div>
+   <div><b id="vcnt" style="font-size:18px">Completos ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b><div id="vdg" class="vstat">⏳ Abriendo cámara…</div></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6;flex:none;white-space:nowrap">Cerrar</button></div>
   <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
    <p id="vst" style="margin:0 0 4px;font-size:14px;opacity:.85">Preparando cámara y lector…</p>
    <div id="vconf"></div><div id="vlast" style="font-size:22px;font-weight:800;min-height:30px;line-height:1.2"></div><button id="vunk" hidden style="width:100%;margin-top:6px;background:#ffd27a;color:#111;border:0;font-weight:800"></button>
@@ -531,10 +533,10 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   if(!await openCam()){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador o cierra otras apps que usen la cámara.';return}
   live=true;updHud();$('#vst').textContent='Cargando cámara inteligente…';
   const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};
-  const nv=o.items.length;dg('Reconocimiento: preparando…');
+  const nv=o.items.length;dg(mnet?'⏳ Preparando…':'⏳ Cargando reconocimiento (la 1ª vez tarda ~30 s)…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
-  if(!live)return;$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
-  const nr=new Set(REF.map(r=>r.m)).size;dg('Reconocimiento listo · '+nr+' de '+nv+' SKUs con video');$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Cada SKU reconocido aparece abajo para confirmar su cantidad.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMN=0;iLoop()}
+  if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
+  const nr=new Set(REF.map(r=>r.m)).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Cada SKU reconocido aparece abajo para confirmar su cantidad.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMN=0;iLoop()}
 /* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
 let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
@@ -542,7 +544,11 @@ function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now(
     if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
       BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+(CONF.has(m)?'  ✓ '+c+'/'+it.q:'  · confirmar')};
       if(!CONF.has(m)&&!(SKIP[m]>now)&&PEND!==m&&!PQ.includes(m)){seen[cur].add(m);if(PEND)PQ.push(m);else showConf(m)}LSEEN[m]=now;updHud()}
-    if(++IMN%15===0&&$('#vdg'))$('#vdg').textContent='Reconocimiento activo · '+Math.round(performance.now()-t1)+' ms por lectura'}catch(e){}}
+    if(++IMN%3===0&&$('#vdg')){const g=$('#vdg'),it=IMI&&IMI.m?itemOf(o,IMI.m):null,pc=IMI?Math.round(IMI.s*100):0;
+      if(PEND){g.className='vstat ok';g.textContent='✓ Reconocido: '+itemOf(o,PEND).d}
+      else if(it&&IMI.ok){g.className='vstat ok';g.textContent='✓ '+it.d+' · '+pc+'%'}
+      else if(it&&pc>=45){g.className='vstat mid';g.textContent='🔎 Parece: '+it.d+' · '+pc+'% (acerca y deja quieto)'}
+      else{g.className='vstat';g.textContent='🔎 Buscando… ('+(IMN%2?'●':'○')+' '+Math.round(performance.now()-t1)+' ms)'}}}catch(e){if($('#vdg'))$('#vdg').textContent='⚠ Error: '+(e&&e.message||e)}}
   drawBox();setTimeout(iLoop,Math.max(40,120-(performance.now()-t1)))}
 function nextConf(){PEND=null;$('#vconf')&&($('#vconf').innerHTML='');while(PQ.length){const m=PQ.shift();if(!CONF.has(m))return showConf(m)}}
 function showConf(m){const o=orders[cur],i=itemOf(o,m);PEND=m;PV=CONF.has(m)?(counts[m]||0):(i.extra?1:i.q);const ux=i.ux||0;
@@ -724,7 +730,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215202535';
+const APP_V='20261215203704';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
