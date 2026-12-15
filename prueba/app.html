@@ -112,7 +112,7 @@ a.back{display:inline-flex;align-items:center;gap:4px;font-size:15px;padding:6px
 .whd{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .ring{--p:0;width:76px;height:76px;border-radius:50%;background:conic-gradient(var(--ok) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}.ring>div{width:60px;height:60px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;line-height:1}.ring b{font-size:20px;font-variant-numeric:tabular-nums}.ring small{display:block;font-size:10.5px;color:var(--mut);font-weight:700;margin-top:2px}
 .ms{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ms div{border-radius:10px;padding:6px 8px;background:color-mix(in srgb,var(--c) 11%,transparent)}.ms b{display:block;font-size:22px;line-height:1.1;color:var(--c);font-variant-numeric:tabular-nums}.ms span{font-size:11px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.tmr{background:var(--bg);border-radius:10px;padding:4px 10px}
+#main .tmr{background:var(--bg);border-radius:10px;padding:4px 10px}
 .wl{background:var(--card);border-radius:var(--r);box-shadow:var(--sh2)}.wr{padding:14px 14px 14px 18px}.wd b{font-size:16.5px}.wq b{font-size:24px}
 .scanbar{background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 -4px 20px #0f1f4a14}.scanbar .btn{border-radius:14px;min-height:58px}.scanbar svg{width:24px;height:24px;flex:none}.scanbar .btn{white-space:nowrap;padding-inline:12px}
 /* resúmenes */
@@ -166,6 +166,11 @@ input:focus-visible,button:focus-visible,.btn:focus-visible{outline-color:var(--
 .tile:active,.tc:active{transform:scale(.97);border-color:var(--y)}
 .pri:active{filter:brightness(.95)}
 }
+
+.vcf{background:#111e;border:1px solid #ffc40066;border-radius:18px;padding:12px 14px;margin-bottom:8px;animation:sheetIn .2s ease-out}.vcf-h{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#FFC400;letter-spacing:.6px}.vcf-h small{color:#fff;opacity:.7}
+.vcf-d{display:block;font-size:19px;line-height:1.2;margin:2px 0}.vcf-p{font-size:14px;opacity:.8}.vcf-ok{width:100%;min-height:62px!important;font-size:20px!important;margin:10px 0 8px}
+.vcf-n{display:flex;align-items:baseline;gap:10px;margin:2px 0 6px}.vcf-n span{font-size:13px;opacity:.7}.vcf-n b{font-size:28px;font-variant-numeric:tabular-nums}.vcf-n small{opacity:.8}
+.vcf-g,.vcf-g2{display:flex;gap:6px}.vcf-g button,.vcf-g2 button{flex:1;background:#ffffff14;color:#fff;border-color:#ffffff30;min-height:48px;padding:6px}.vcf-g2{margin-top:6px}.vcf-g2 button:first-child{flex:2;background:#ffffff26}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -476,7 +481,7 @@ async function getBD(){if(bdet)return bdet;try{if(!('BarcodeDetector' in window)
 function addCount(o,m,n,bb,src){LASTM=m;seen[cur].add(m);const i=itemOf(o,m);counts[m]=(counts[m]||0)+n;hist.push({m,n});save();const c=counts[m],bad=i.extra||c>i.q;
   lastSeen=(i.extra?'NO CONSTA: ':'')+i.d+'  '+(i.extra?c:c+'/'+i.q)+(n>1?' (+1 caja)':' (+1)');beep(!bad);
   if(bb)BOX={...bb,t:Date.now(),col:bad?'#ff8a80':'#7CFFB2',lab:'+'+n+'  '+i.d+'  '+(i.extra?'NO CONSTA '+c:c+'/'+i.q)};updHud()}
-function updHud(){const o=orders[cur];if(!o)return;const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').textContent=`Completos ${n} de ${o.items.length}`;
+function updHud(){const o=orders[cur];if(!o)return;const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').textContent=`Confirmados ${o.items.filter(i=>CONF.has(i.m)).length} de ${o.items.length} · OK ${n}`;if($('#vlast'))$('#vlast').hidden=!!PEND;
   if($('#vlast')&&LASTM){const i=itemOf(o,LASTM),c=counts[LASTM]||0,st=i.extra?['NO CONSTA','#ff8a80']:c===i.q?['COMPLETO','#7CFFB2']:c<i.q?['FALTAN '+(i.q-c),'#ffd27a']:['SOBRAN '+(c-i.q),'#ff8a80'];
     $('#vlast').innerHTML=`<div style="background:#000b;border-radius:14px;padding:10px 12px;border-left:6px solid ${st[1]}"><div style="font-size:12px;opacity:.7;font-weight:600">DETECTADO</div><div style="font-size:18px;font-weight:800;line-height:1.2">${esc(i.d)}</div><div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="font-size:30px;font-weight:800;font-variant-numeric:tabular-nums">${c}${i.extra?'':' / '+i.q}</span><span style="background:${st[1]};color:#111;border-radius:99px;padding:3px 10px;font-weight:800;font-size:13px">${st[0]}</span></div></div>`}const u=Object.keys(UNK).length;if($('#vunk')){$('#vunk').hidden=!u;$('#vunk').textContent='⚠ Asignar '+u+' código'+(u>1?'s':'')+' nuevo'+(u>1?'s':'')}}
 async function bLoop(){const v=$('#vid');if(!live||!v)return;
@@ -510,7 +515,7 @@ const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=M
 const tIni=()=>cdoc?.inicio||t0||Date.now();
 
 setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni());document.querySelectorAll('.tmr').forEach(e=>e.textContent=v)},1000);
-async function openScan(){hpush();SCANID++;LSEEN={};const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
+async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF=new Set(Object.keys(counts).filter(k=>counts[k]>0));const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
   document.getElementById('full')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
   <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
@@ -518,7 +523,7 @@ async function openScan(){hpush();SCANID++;LSEEN={};const o=orders[cur];if(!seen
    <div><b id="vcnt" style="font-size:18px">Completos ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b><div id="vdg" style="font-size:12px;opacity:.85;margin-top:4px;max-width:70vw;line-height:1.3">Lector: cargando…</div></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6;flex:none;white-space:nowrap">Cerrar</button></div>
   <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
    <p id="vst" style="margin:0 0 4px;font-size:14px;opacity:.85">Preparando cámara y lector…</p>
-   <div id="vlast" style="font-size:22px;font-weight:800;min-height:30px;line-height:1.2"></div><button id="vunk" hidden style="width:100%;margin-top:6px;background:#ffd27a;color:#111;border:0;font-weight:800"></button>
+   <div id="vconf"></div><div id="vlast" style="font-size:22px;font-weight:800;min-height:30px;line-height:1.2"></div><button id="vunk" hidden style="width:100%;margin-top:6px;background:#ffd27a;color:#111;border:0;font-weight:800"></button>
    
    <button class="pri" id="vver" style="width:100%;min-height:60px;font-size:20px;margin-top:10px">Finalizar</button></div></div>`);
   porCaja=false;
@@ -529,18 +534,27 @@ async function openScan(){hpush();SCANID++;LSEEN={};const o=orders[cur];if(!seen
   const nv=o.items.length;dg('Reconocimiento: preparando…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
   if(!live)return;$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
-  const nr=new Set(REF.map(r=>r.m)).size;dg('Reconocimiento listo · '+nr+' de '+nv+' SKUs con video');$('#vst').textContent=nr?'Pasa cada producto frente a la cámara, de cerca y uno por uno.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMN=0;iLoop()}
-/* bucle rápido de reconocimiento por imagen (~8 lecturas por segundo) */
-let IMN=0,LSEEN={};
+  const nr=new Set(REF.map(r=>r.m)).size;dg('Reconocimiento listo · '+nr+' de '+nv+' SKUs con video');$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Cada SKU reconocido aparece abajo para confirmar su cantidad.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMN=0;iLoop()}
+/* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
+let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
   if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);
-    if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2};
-      /* cuenta +1 cuando el producto aparece después de no verse por más de 0,9 s */
-      if(!LSEEN[m]||now-LSEEN[m]>900){LASTM=m;seen[cur].add(m);counts[m]=(counts[m]||0)+1;hist.push({m,n:1});save();const c=counts[m];lastSeen=(it.extra?'NO CONSTA: ':'')+it.d+'  '+(it.extra?c:c+'/'+it.q)+' (+1)';BOX={...bb,t:now,col:it.extra||c>it.q?'#ff8a80':'#7CFFB2',lab:'+1  '+it.d+'  '+(it.extra?'NO CONSTA '+c:c+'/'+it.q)};updHud()}
-      else{const c=counts[m]||0;BOX={...bb,t:now,col:it.extra||c>it.q?'#ff8a80':'#7CFFB2',lab:it.d+'  '+(it.extra?'NO CONSTA '+c:c+'/'+it.q)}}
-      LSEEN[m]=now}
+    if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
+      BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+(CONF.has(m)?'  ✓ '+c+'/'+it.q:'  · confirmar')};
+      if(!CONF.has(m)&&!(SKIP[m]>now)&&PEND!==m&&!PQ.includes(m)){seen[cur].add(m);if(PEND)PQ.push(m);else showConf(m)}LSEEN[m]=now;updHud()}
     if(++IMN%15===0&&$('#vdg'))$('#vdg').textContent='Reconocimiento activo · '+Math.round(performance.now()-t1)+' ms por lectura'}catch(e){}}
   drawBox();setTimeout(iLoop,Math.max(40,120-(performance.now()-t1)))}
+function nextConf(){PEND=null;$('#vconf')&&($('#vconf').innerHTML='');while(PQ.length){const m=PQ.shift();if(!CONF.has(m))return showConf(m)}}
+function showConf(m){const o=orders[cur],i=itemOf(o,m);PEND=m;PV=CONF.has(m)?(counts[m]||0):(i.extra?1:i.q);const ux=i.ux||0;
+  const draw=()=>{const cj=ux?Math.floor(PV/ux):0,r=ux?PV%ux:PV;$('#vconf').innerHTML=`<div class="vcf"><div class="vcf-h"><span>${i.extra?'NO CONSTA EN EL PEDIDO':'RECONOCIDO'}</span>${PQ.length?'<small>+'+PQ.length+' en espera</small>':''}</div><b class="vcf-d">${esc(i.d)}</b>
+   <div class="vcf-p">${i.extra?'No está en el pedido':'Pedido <b>'+i.q+'</b>'}${ux?' · caja de '+ux:''}</div>
+   ${i.extra?'':`<button class="pri vcf-ok" data-c="ok">✓ Completo · ${i.q}${ux&&i.q>=ux?' · '+Math.floor(i.q/ux)+' caja'+(Math.floor(i.q/ux)>1?'s':'')+(i.q%ux?' + '+i.q%ux:''):''}</button>`}
+   <div class="vcf-n"><span>Otra cantidad</span><b>${PV}</b>${ux?`<small>${cj} caja${cj===1?'':'s'}${r?' + '+r:''}</small>`:''}</div>
+   <div class="vcf-g">${ux?'<button data-v="-'+ux+'">− caja</button><button data-v="'+ux+'">+ caja</button>':''}<button data-v="-1">−1</button><button data-v="1">+1</button></div>
+   <div class="vcf-g2"><button data-c="save">Guardar ${PV}</button><button data-c="skip">Saltar</button></div></div>`;
+   document.querySelectorAll('#vconf [data-v]').forEach(b=>b.onclick=()=>{PV=Math.max(0,PV+ +b.dataset.v);draw()});
+   document.querySelectorAll('#vconf [data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c;if(k==='skip'){SKIP[m]=Date.now()+4000;return nextConf()}
+     const v=k==='ok'?i.q:PV;LASTM=m;if(i.extra&&!v)delete counts[m];else counts[m]=v;hist.push({m,n:v});save();CONF.add(m);updHud();if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}nextConf()})};draw()}
 let MZ=null,AIM=['gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.5-flash-lite'],AIX=0,AIOFF=0;
 function aiFrame(v){const W=v.videoWidth,H=v.videoHeight,k=Math.min(1,1024/Math.max(W,H)),c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75).split(',')[1]}
 async function aiAsk(b64,o){const list=o.items.map(i=>i.m+' | '+i.d+(base[i.m]?.kw?' | '+base[i.m].kw:'')).join('\n');
@@ -710,7 +724,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215200732';
+const APP_V='20261215202535';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
