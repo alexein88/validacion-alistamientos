@@ -503,7 +503,7 @@ async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const inO=new Set(
         await new Promise(r=>setTimeout(r,0))}if(x.at>=0)idbSet(key,E)}
     REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n);const g=document.getElementById('vdg');if(g&&live&&!REF.length)g.textContent='⏳ Preparando videos '+n+' de '+L.length+' (solo la 1ª vez)…'}
   REF=out;MU=null;WIN=[]}catch(e){REF=[]}}
-let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
+let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.55;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
   /* 15-dic: embeddings CENTRADOS (se resta el promedio de todas las referencias: quita fondo/iluminación comunes) + voto de 3 vecinos + ventana de 8 lecturas.
      Medido con los 120 videos: con 3 de 3 vecinos casi nunca acepta un producto ajeno (~0,5% por lectura). */
   if(!MU){const d=REF[0].e.length;MU=new Float32Array(d);for(const r of REF)if(r.e)for(let i=0;i<d;i++)MU[i]+=r.e[i]/REF.length}
@@ -560,7 +560,7 @@ setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni
 async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF=new Set(Object.keys(counts).filter(k=>counts[k]>0));const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
   document.getElementById('full')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
-  <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+  <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div aria-hidden="true" style="position:absolute;left:50%;top:50%;width:55vw;height:55vw;max-width:55vh;max-height:55vh;transform:translate(-50%,-50%);border:3px dashed #FFC400;border-radius:16px;box-shadow:0 0 0 9999px #0006;pointer-events:none"></div><div aria-hidden="true" style="position:absolute;left:0;right:0;top:calc(50% + min(27.5vw,27.5vh) + 8px);text-align:center;font-weight:800;color:#FFC400;text-shadow:0 1px 4px #000;pointer-events:none">Pon UN producto dentro del recuadro</div>
   <div style="position:absolute;inset:0 0 auto 0;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#000c,#0000);display:flex;justify-content:space-between;align-items:center;gap:8px">
    <div><b id="vcnt" style="font-size:18px">Completos ${o.items.filter(i=>(counts[i.m]||0)===i.q).length} de ${o.items.length}</b><br><b class="tmr" style="font-size:22px;font-variant-numeric:tabular-nums">⏱ ${fmtT(Date.now()-tIni())}</b><div id="vdg" class="vstat">⏳ Abriendo cámara…</div></div><button id="vx" style="background:#0008;color:#fff;border-color:#fff6;flex:none;white-space:nowrap">Cerrar</button></div>
   <div style="position:absolute;inset:auto 0 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 30%)">
@@ -582,7 +582,7 @@ let LRN={},LCNT={},LFW={},ARM={};let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
   if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);if(IMI?.fw){const f=IMI.fw;if(!LFW[f]||now-LFW[f]>700)ARM[f]=true;LFW[f]=now}
     if(m&&!o.items.some(i=>i.m===m)){if((IMI?.cnt||0)>=5&&$('#vlast'))if($('#vlast'))$('#vlast').innerHTML='<div class="wms-a">⚠ Producto no incluido en la orden: '+esc(base[m]?.d||m)+'</div>'}
-    else if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
+    else if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.55,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
       BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+'  '+(counts[m]||0)+'/'+it.q};
       if(IMI?.c&&(LRN[m]=(LRN[m]||0)+1)<=15&&IMN%2===0)REF.push({m,c:IMI.c});/* aprende de lo reconocido en la sesión */
       /* CONTEO POR PASE: +1 cada vez que el producto entra al recuadro después de salir (>0,9 s sin verse); si sigue visible no se vuelve a contar */
@@ -777,7 +777,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215220823';
+const APP_V='20261215221419';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
