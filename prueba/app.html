@@ -331,10 +331,10 @@ function vLista(m){
 /* ---------- trabajo: alistar / verificar ---------- */
 let unsubC=null;
 async function startWork(t,m){anim();hpush();cur=t;mode=m;counts={};cdoc=null;t0=Date.now();
-  const o=orders[t];const st=m==='A'?'alistando':'verificando',me=ses?.nombre||ls.get('nombre')||'';if(o.estado!==st||o['por'+m]!==me)await db.doc('ordenes/'+t).update({estado:st,['por'+m]:me});
+  const o=orders[t];setTimeout(()=>{if(cur===t)prepRefs(o)},300);const st=m==='A'?'alistando':'verificando',me=ses?.nombre||ls.get('nombre')||'';if(o.estado!==st||o['por'+m]!==me)await db.doc('ordenes/'+t).update({estado:st,['por'+m]:me});
   unsubC=db.doc('conteos/'+t+'_'+m).onSnapshot(s=>{if(s.exists){cdoc={...s.data()};if(!saveT)counts={...(cdoc.c||{})}}else if(!s.metadata?.fromCache&&!cdoc){cdoc={c:{},quien:ls.get('nombre'),inicio:Date.now()};}renderWork()},e=>toast('Error de conexión',1));
   renderWork()}
-function stopWork(){if(unsubC){unsubC();unsubC=null}cur=null;mode=null}
+function stopWork(){REFP=null;if(unsubC){unsubC();unsubC=null}cur=null;mode=null}
 function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{const d={...(cdoc||{}),c:counts,quien:cdoc?.quien||ls.get('nombre'),inicio:cdoc?.inicio||Date.now(),act:Date.now()};try{await db.doc('conteos/'+cur+'_'+mode).set(d);cdoc=d}catch(e){toast('No se pudo guardar, reintenta',1)}saveT=null},500)}
 function totals(o){let q=0,c=0;for(const i of o.items){q+=i.q;c+=Math.min(counts[i.m]||0,i.q)}return{q,c}}
 function itemOf(o,m){if(String(m).startsWith('x:')){const k=m.slice(2),b=base[k];return{m,code:k,d:b?b.d:'Código '+k,q:0,ux:b?b.ux:0,extra:true}}return o.items.find(x=>x.m===m)}
@@ -448,11 +448,23 @@ async function vidFrames(f,n){const url=URL.createObjectURL(f),v=document.create
   for(let i=0;i<n;i++){v.currentTime=D*(i+.5)/n;await new Promise(r=>{v.onseeked=r;setTimeout(r,3000)});const z=Math.min(v.videoWidth,v.videoHeight);if(!z)continue;const c=document.createElement('canvas');c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);out.push(c.toDataURL('image/jpeg',.7))}
   URL.revokeObjectURL(url);if(!out.length)throw 0;return out}
 async function thumb(f){const bm=await createImageBitmap(f);const z=Math.min(bm.width,bm.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(bm,(bm.width-z)/2,(bm.height-z)/2,z,z,0,0,256,256);return c.toDataURL('image/jpeg',.75)}
-async function getNet(){if(mnet)return mnet;await loadJS('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js','tf');await loadJS('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js','mobilenet');mnet=await mobilenet.load({version:2,alpha:1.0});return mnet}
+let MNP=null;function getNet(){if(mnet)return Promise.resolve(mnet);return MNP||(MNP=_getNet().catch(e=>{MNP=null;throw e}))}
+async function _getNet(){await loadJS('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js','tf');await loadJS('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js','mobilenet');try{mnet=await mobilenet.load({version:2,alpha:1.0,modelUrl:'indexeddb://va-mnet2'})}catch(e){mnet=await mobilenet.load({version:2,alpha:1.0});try{await mnet.model.save('indexeddb://va-mnet2')}catch(e){}}
+  try{tf.tidy(()=>mnet.infer(tf.zeros([224,224,3]),true))}catch(e){}return mnet}
 function emb(src){return tf.tidy(()=>{const e=mnet.infer(src,true).reshape([-1]);return e.div(e.norm()).dataSync().slice()})}
-async function loadRefs(o){REF=[];if(!SHARED)return;try{const ss=await Promise.all(o.items.map(i=>db.doc('fotos/'+i.m).get()));const has=ss.some(s=>s.exists);if(!has)return;await getNet();
-  for(let n=0;n<ss.length;n++){if(!ss[n].exists)continue;const d=ss[n].data();for(const src of [d.u,d.c,...(Array.isArray(d.v)?d.v:[])]){if(!src||!String(src).startsWith('data:image/'))continue;const im=new Image();im.src=src;await im.decode();REF.push({m:o.items[n].m,e:emb(im)})}}}catch(e){REF=[]}}
-function imgMatch(v){if(!REF.length||!mnet)return null;const c=document.createElement('canvas'),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
+/* referencias: se calculan una vez por SKU y se guardan en el teléfono (IndexedDB), así la cámara abre al instante */
+const REFC={};let IDB=null;function idb(){return IDB||(IDB=new Promise(r=>{try{const q=indexedDB.open('va-emb',1);q.onupgradeneeded=()=>q.result.createObjectStore('e');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}}))}
+async function idbGet(k){const d=await idb();if(!d)return null;return new Promise(r=>{try{const q=d.transaction('e').objectStore('e').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}})}
+async function idbSet(k,v){const d=await idb();if(!d)return;try{d.transaction('e','readwrite').objectStore('e').put(v,k)}catch(e){}}
+let REFP=null,REFT=null;
+function prepRefs(o){if(REFP&&REFT===o.transporte)return REFP;REFT=o.transporte;REFP=loadRefs(o);return REFP}
+async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const ss=await Promise.all(o.items.map(i=>db.doc('fotos/'+i.m).get()));if(!ss.some(s=>s.exists)){REF=[];return}await getNet();const out=[];let n=0;
+  for(let j=0;j<ss.length;j++){if(!ss[j].exists)continue;const d=ss[j].data(),m=o.items[j].m,srcs=[d.u,d.c,...(Array.isArray(d.v)?d.v:[])].filter(x=>x&&String(x).startsWith('data:image/')),key=m+'|'+(d.at||0)+'|'+srcs.length;
+    let E=REFC[m]?.k===key?REFC[m].e:null;if(!E){const c=await idbGet(key);if(c)E=c}
+    if(!E){E=[];for(const src of srcs){const im=new Image();im.src=src;await im.decode();E.push(emb(im));await new Promise(r=>setTimeout(r,0))}idbSet(key,E)}
+    REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n)}
+  REF=out}catch(e){REF=[]}}
+let IMC=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
   const e=emb(c),L=[];for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
   /* kNN: los 3 más parecidos deben ser del mismo SKU y >= .65; además debe repetirse en 2 lecturas seguidas */
   const k=L.slice(0,3);let m=null;if(k.length===3&&k.every(x=>x[0]===k[0][0]&&x[1]>=.65))m=k[0][0];
@@ -498,7 +510,7 @@ const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=M
 const tIni=()=>cdoc?.inicio||t0||Date.now();
 
 setInterval(()=>{if(!cur)return;const v='⏱ '+fmtT((cdoc?.fin||Date.now())-tIni());document.querySelectorAll('.tmr').forEach(e=>e.textContent=v)},1000);
-async function openScan(){hpush();SCANID++;const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
+async function openScan(){hpush();SCANID++;LSEEN={};const o=orders[cur];if(!seen[cur])seen[cur]=new Set();acc={};lastSeen='';pres={};miss={};hist=[];hit={};BOX=null;TRK=[];beep(true);
   document.getElementById('full')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div id="full" style="position:fixed;inset:0;z-index:30;background:#000;color:#fff">
   <video id="vid" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><canvas id="vov" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
@@ -514,8 +526,21 @@ async function openScan(){hpush();SCANID++;const o=orders[cur];if(!seen[cur])see
   if(!await openCam()){$('#vst').textContent='No se pudo abrir la cámara. Revisa el permiso del navegador o cierra otras apps que usen la cámara.';return}
   live=true;updHud();$('#vst').textContent='Cargando cámara inteligente…';
   const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};
-  const USE_AI=false;(USE_AI?f=>aiLoop(o,dg,f):f=>f())(async()=>{dg('Lector: cargando (la 1ª vez tarda)…');try{await getOCR();dg('Lector: listo')}catch(e){dg('Lector: ERROR al cargar ('+(e&&e.message||e)+'). Revisa internet.');$('#vst').textContent='No se pudo cargar el lector de texto. Revisa internet y vuelve a abrir la cámara.';return}
-  await loadRefs(o);if(!live)return;$('#vst').textContent='Reconocimiento por imagen: '+new Set(REF.map(r=>r.m)).size+' de '+o.items.length+' SKUs tienen video de referencia. Muestra cada producto de cerca.';loop()})}
+  const nv=o.items.length;dg('Reconocimiento: preparando…');
+  try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
+  if(!live)return;$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
+  const nr=new Set(REF.map(r=>r.m)).size;dg('Reconocimiento listo · '+nr+' de '+nv+' SKUs con video');$('#vst').textContent=nr?'Pasa cada producto frente a la cámara, de cerca y uno por uno.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMN=0;iLoop()}
+/* bucle rápido de reconocimiento por imagen (~8 lecturas por segundo) */
+let IMN=0,LSEEN={};
+function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
+  if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);
+    if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2};
+      /* cuenta +1 cuando el producto aparece después de no verse por más de 0,9 s */
+      if(!LSEEN[m]||now-LSEEN[m]>900){LASTM=m;seen[cur].add(m);counts[m]=(counts[m]||0)+1;hist.push({m,n:1});save();const c=counts[m];lastSeen=(it.extra?'NO CONSTA: ':'')+it.d+'  '+(it.extra?c:c+'/'+it.q)+' (+1)';BOX={...bb,t:now,col:it.extra||c>it.q?'#ff8a80':'#7CFFB2',lab:'+1  '+it.d+'  '+(it.extra?'NO CONSTA '+c:c+'/'+it.q)};updHud()}
+      else{const c=counts[m]||0;BOX={...bb,t:now,col:it.extra||c>it.q?'#ff8a80':'#7CFFB2',lab:it.d+'  '+(it.extra?'NO CONSTA '+c:c+'/'+it.q)}}
+      LSEEN[m]=now}
+    if(++IMN%15===0&&$('#vdg'))$('#vdg').textContent='Reconocimiento activo · '+Math.round(performance.now()-t1)+' ms por lectura'}catch(e){}}
+  drawBox();setTimeout(iLoop,Math.max(40,120-(performance.now()-t1)))}
 let MZ=null,AIM=['gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.5-flash-lite'],AIX=0,AIOFF=0;
 function aiFrame(v){const W=v.videoWidth,H=v.videoHeight,k=Math.min(1,1024/Math.max(W,H)),c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75).split(',')[1]}
 async function aiAsk(b64,o){const list=o.items.map(i=>i.m+' | '+i.d+(base[i.m]?.kw?' | '+base[i.m].kw:'')).join('\n');
@@ -685,7 +710,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215195215';
+const APP_V='20261215200732';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
