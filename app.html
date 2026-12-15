@@ -383,6 +383,14 @@ function setN(i,v,draw){v=Math.max(0,v);const prev=counts[i.m]||0;counts[i.m]=v;
   else if(v===i.q&&prev!==i.q)toast('SKU completo ✓');
   draw();renderWorkBg()}
 function renderWorkBg(){const s=$('#sheet').classList.contains('on');if(!s)renderWork()}
+/* Auditoría (formato pedido por el usuario 15-dic) */
+function audBox(o,d){const c=d?.c||{},cf=d?.cf||{},R=[];let ok=0,fa=0,so=0,ni=0,inc=0;
+  for(const i of o.items){const n=c[i.m]||0,df=n-i.q;let e,col;if(!n&&!cf[i.m]){e='NO IDENTIFICADO';col='var(--bad)';ni++}else if(df===0){e='CORRECTO';col='var(--ok)';ok++}else if(df<0){e='FALTANTE';col='var(--bad)';fa++}else{e='SOBRANTE';col='var(--warn)';so++}R.push({i,n,df,e,col})}
+  for(const k of extras(c)){const i=itemOf(o,k);inc++;R.push({i:{...i,q:0},n:c[k],df:c[k],e:'SKU INCORRECTO',col:'var(--bad)'})}
+  const apr=ok===o.items.length&&!inc,cfx=m=>cf[m]?cf[m]+'%'+(cf[m]>=95?' segura':cf[m]>=90?' probable':cf[m]>=80?' revisar':' manual'):'Manual';
+  return`<div class="card" style="margin:10px 0;border:2px solid ${apr?'var(--ok)':'var(--bad)'};text-align:center;padding:12px"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.5px">RESULTADO FINAL · ALISTAMIENTO ${esc(o.transporte)}</div><b style="font-size:26px;color:${apr?'var(--ok)':'var(--bad)'}">${apr?'✓ APROBADO':'⚠ REQUIERE REVISIÓN'}</b>
+   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;font-size:12px"><div><b style="font-size:18px">${o.items.length}</b><br>Total SKU</div><div><b style="font-size:18px;color:var(--ok)">${ok}</b><br>Correctos</div><div><b style="font-size:18px;color:var(--bad)">${fa}</b><br>Faltantes</div><div><b style="font-size:18px;color:var(--warn)">${so}</b><br>Sobrantes</div><div><b style="font-size:18px;color:var(--bad)">${ni+inc}</b><br>No identif.</div></div></div>
+   ${R.map(x=>`<div class="sku" style="cursor:default;border-left:5px solid ${x.col}"><div><b>${esc(x.i.d)}</b><br><span class="muted">SKU ${esc(x.i.code||x.i.m)} · Confianza ${cfx(x.i.m)}</span><br>Pedido <b>${x.i.q}</b> · Detectado <b>${x.n}</b> · Diferencia <b>${x.df>0?'+':''}${x.df}</b></div><div class="q" style="color:${x.col};font-size:13px;font-weight:800;text-align:right">${x.e}</div></div>`).join('')}`}
 function nov(o,c){const ok=[],f=[],sb=[],nc=[];for(const i of o.items){const n=c[i.m]||0;if(n===i.q)ok.push([i,0,n]);else if(n<i.q)f.push([i,i.q-n,n]);else sb.push([i,n-i.q,n])}
   for(const k of extras(c)){const i=itemOf(o,k);nc.push([i,c[k],c[k]])}
   const ln=(col,lab,sig)=>([i,d,n])=>`<div class="sku" style="cursor:default;border-left:5px solid ${col}"><div><b style="font-size:17px">${esc(i.d)}</b><br><span class="muted">Código ${esc(i.code||i.m)}</span><br>${i.extra?'Contado <b>'+n+'</b> · no está en el pedido':'Pedido <b>'+i.q+'</b> · Contado <b>'+n+'</b>'}</div><div class="q" style="color:${col};font-size:${d?24:18}px">${d?sig+d:'✓'}<br><small style="font-size:12px">${lab}${i.ux&&d>=i.ux?' · '+Math.floor(d/i.ux)+' caja(s)':''}</small></div></div>`;
@@ -412,7 +420,7 @@ function novedadesSheet(){const o=orders[cur];const L=[...o.items.filter(i=>(cou
   const apply=()=>{document.querySelectorAll('[data-q]').forEach(inp=>{const m=inp.dataset.q,v=Math.max(0,parseInt(inp.value)||0);if(m.startsWith('x:')&&!v)delete counts[m];else counts[m]=v});save()};
   $('#nc').onclick=()=>{apply();close();renderWork()};$('#nf').onclick=()=>{apply();$('#nf').disabled=true;doFinal()}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
-  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${regBox(ad,o,'Registro del conteo')}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}
+  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${regBox(ad,o,'Registro del conteo')}${audBox(o,ad)}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}
   <div class="row" style="margin-top:14px;position:sticky;bottom:0;background:var(--card);padding:8px 0;flex-wrap:nowrap"><button class="pri" id="nvb" style="flex:1;min-height:52px">Volver</button>${!['verificando','cerrado'].includes(o.estado)?'<button id="nvr" style="flex:1;min-height:52px">Volver a contar</button>':''}</div>`);
   $('#nq')&&($('#nq').onclick=()=>qrSheet(t));$('#nvb').onclick=()=>{close();route()};
   $('#nvr')&&($('#nvr').onclick=async()=>{if(cur){toast('Primero finaliza el transporte abierto',1);return}const me=ses?.nombre||ls.get('nombre')||'',mio=Object.values(orders).find(x=>x.estado==='alistando'&&x.porA===me&&x.transporte!==t);if(mio){toast('Primero finaliza el transporte '+(mio.vehiculo||mio.transporte),1);return}
@@ -480,7 +488,9 @@ async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const inO=new Set(
 let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
   const e=emb(c),L=[];for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
   /* compara contra TODOS los SKUs con video: los 3 más parecidos deben ser del mismo SKU (>= .68) y repetirse en 3 lecturas seguidas */
-  const k=L.slice(0,3),m=k.length===3&&k.every(x=>x[0]===k[0][0]&&x[1]>=.68)?k[0][0]:null;IMI={m:L[0]?.[0],s:L[0]?.[1]||0,ok:!!m};
+  const k=L.slice(0,3),o2=L.find(x=>x[0]!==L[0]?.[0]),dud=!!(o2&&L[0]&&L[0][1]-o2[1]<.02&&L[0][1]>=.6);
+  /* SKUs parecidos (sabor, gramaje): si el 2º SKU está casi igual de cerca NO se valida */
+  const m=!dud&&k.length===3&&k.every(x=>x[0]===k[0][0]&&x[1]>=.68)?k[0][0]:null;IMI={m:L[0]?.[0],s:L[0]?.[1]||0,ok:!!m,dud:dud?o2[0]:null,e};
   IMRUN=m&&m===IMLAST?IMRUN+1:m?1:0;IMLAST=m;return m&&IMRUN>=3?m:null}
 let IMRUN=0;
 let IMLAST=null;
@@ -546,17 +556,19 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   const nv=o.items.length;dg(mnet?'⏳ Preparando…':'⏳ Cargando reconocimiento (la 1ª vez tarda ~30 s)…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
   if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
-  const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Los SKUs reconocidos se registran solos; al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;IMN=0;iLoop()}
+  const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Los SKUs reconocidos se registran solos; al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;IMN=0;LRN={};iLoop()}
 /* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
-let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
+let LRN={};let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
   if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);
     if(m&&!o.items.some(i=>i.m===m)){if($('#vlast'))$('#vlast').innerHTML='<span style="color:#ffb4a8;font-size:16px">'+esc(base[m]?.d||m)+' · no está en este pedido</span>'}
     else if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
       BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+'  ✓'};
-      if(!CONF.has(m)){seen[cur].add(m);CONF.add(m);counts[m]=it.q;LASTM=m;hist.push({m,n:it.q});save();if($('#vlast'))$('#vlast').innerHTML='✓ '+esc(it.d)}LSEEN[m]=now;updHud()}
+      if(IMI?.e&&(LRN[m]=(LRN[m]||0)+1)<=15&&IMN%2===0)REF.push({m,e:IMI.e});/* aprende de lo reconocido en la sesión */
+      if(!CONF.has(m)){const pc=Math.min(99,Math.round(80+(IMI.s-.68)*80));cdoc=cdoc||{};cdoc.cf={...(cdoc.cf||{}),[m]:pc};seen[cur].add(m);CONF.add(m);counts[m]=it.q;LASTM=m;hist.push({m,n:it.q});save();if($('#vlast'))$('#vlast').innerHTML='✓ '+esc(it.d)}LSEEN[m]=now;updHud()}
     if(++IMN%3===0&&$('#vdg')){const g=$('#vdg'),it=IMI&&IMI.m?itemOf(o,IMI.m):null,pc=IMI?Math.round(IMI.s*100):0;
-      if(PEND){g.className='vstat ok';g.textContent='✓ Reconocido: '+itemOf(o,PEND).d}
+      if(IMI?.dud&&!IMI.ok){g.className='vstat mid';g.textContent='⚠ IMAGEN ADICIONAL REQUERIDA: se parece a '+(itemOf(o,IMI.m)?.d||'')+' y '+(itemOf(o,IMI.dud)?.d||'')+'. Acerca el sabor/gramaje.'}
+      else if(PEND){g.className='vstat ok';g.textContent='✓ Reconocido: '+itemOf(o,PEND).d}
       else if(it&&IMI.ok){g.className='vstat ok';g.textContent='✓ '+it.d+' · '+pc+'%'}
       else if(it&&pc>=45){g.className='vstat mid';g.textContent='🔎 Parece: '+it.d+' · '+pc+'% (acerca y deja quieto)'}
       else{g.className='vstat';g.textContent='🔎 Buscando… ('+(IMN%2?'●':'○')+' '+Math.round(performance.now()-t1)+' ms)'}}}catch(e){if($('#vdg'))$('#vdg').textContent='⚠ Error: '+(e&&e.message||e)}}
@@ -669,7 +681,7 @@ async function vReporte(){
   for(const k of new Set([...extras(A?.c),...extras(V?.c)])){const i=itemOf(o,k),na=A?.c?.[k]||0,nv=V?V.c?.[k]||0:null;rows.push({i:{...i,m:i.code},na,nv,r:`NO CONSTA en el pedido (aux ${na}${nv===null?'':', verif '+nv})`,ok:false,err:true})}
   const er=rows.filter(x=>x.err).length;const dur=d=>d&&d.fin&&d.inicio?fmtT(d.fin-d.inicio):'en curso';
   const NV=nov(o,(V||A).c||{});
-  $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Resumen ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${NV.html}</div><div class="kpis k3" style="margin:14px 0"><div style="--c:var(--acc2)"><b>${rows.length}</b><span class="muted">SKUs</span></div><div style="--c:${er?'var(--bad)':'var(--ok)'}"><b>${er}</b><span class="muted">SKUs con error</span></div><div style="--c:var(--ok)"><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
+  $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Resumen ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${audBox(o,V||A)}</div><div class="kpis k3" style="margin:14px 0"><div style="--c:var(--acc2)"><b>${rows.length}</b><span class="muted">SKUs</span></div><div style="--c:${er?'var(--bad)':'var(--ok)'}"><b>${er}</b><span class="muted">SKUs con error</span></div><div style="--c:var(--ok)"><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
   ${regBox(A,o,'Verificación Auxiliar')}${regBox(V,o,'Verificación Controlador')}
   <div class="row" style="margin-bottom:8px"><button id="cp">Copiar para Excel</button><label class="row muted"><input type="checkbox" id="soloErr" style="width:22px;height:22px"> Solo errores</label></div>
   <table class="stack"><thead><tr><th>SKU</th><th>Descripción</th><th class="n">Pedido</th><th class="n">Auxiliar</th><th class="n">Verificador</th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table>`;
@@ -741,7 +753,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215211204';
+const APP_V='20261215212902';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
