@@ -468,18 +468,21 @@ async function idbGet(k){const d=await idb();if(!d)return null;return new Promis
 async function idbSet(k,v){const d=await idb();if(!d)return;try{d.transaction('e','readwrite').objectStore('e').put(v,k)}catch(e){}}
 let REFP=null,REFT=null;
 function prepRefs(o){if(REFP&&REFT===o.transporte)return REFP;REFT=o.transporte;REFP=loadRefs(o);return REFP}
-async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const ss=await Promise.all(o.items.map(i=>db.doc('fotos/'+i.m).get()));if(!ss.some(s=>s.exists)){REF=[];return}await getNet();const out=[];let n=0;
-  for(let j=0;j<ss.length;j++){if(!ss[j].exists)continue;const d=ss[j].data(),m=o.items[j].m,vv=(Array.isArray(d.v)?d.v:[]),vs=vv.length>10?vv.filter((x,k)=>k%Math.ceil(vv.length/10)===0):vv,srcs=[d.u,d.c,...vs].filter(x=>x&&String(x).startsWith('data:image/')),key=m+'|'+(d.at||0)+'|'+srcs.length;
-    let E=REFC[m]?.k===key?REFC[m].e:null;if(!E){const c=await idbGet(key);if(c)E=c}
-    if(!E){E=[];for(const src of srcs){const im=new Image();im.src=src;await im.decode();E.push(emb(im));await new Promise(r=>setTimeout(r,0))}idbSet(key,E)}
-    REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n);const g=document.getElementById('vdg');if(g&&!live===false&&!REF.length)g.textContent='⏳ Preparando videos '+n+' de '+ss.filter(x=>x.exists).length+'…'}
+async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const inO=new Set(o.items.map(i=>i.m));
+  /* lista liviana (solo código y fecha) de TODOS los SKUs con video; los que no están en el pedido sirven para no confundir productos */
+  let L=[];try{let tk='';do{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/fotos?pageSize=300&mask.fieldPaths=at&key=${FB.apiKey}`+(tk?'&pageToken='+tk:''));const j=await r.json();for(const d of j.documents||[])L.push({m:d.name.split('/').pop(),at:+(d.fields?.at?.integerValue||d.fields?.at?.doubleValue||0)});tk=j.nextPageToken||''}while(tk)}catch(e){L=o.items.map(i=>({m:i.m,at:-1}))}
+  L=L.filter(x=>!OBS.has(x.m)).sort((a,b)=>(inO.has(b.m)?1:0)-(inO.has(a.m)?1:0));if(!L.some(x=>inO.has(x.m))){REF=[];return}await getNet();const out=[];let n=0;
+  for(const x of L){const m=x.m,mx=inO.has(m)?10:6,key='E2|'+m+'|'+x.at+'|'+mx;let E=REFC[m]?.k===key?REFC[m].e:null;if(!E&&x.at>=0){const c=await idbGet(key);if(c)E=c}
+    if(!E){const s=await db.doc('fotos/'+m).get();if(!s.exists)continue;const d=s.data(),vv=(Array.isArray(d.v)?d.v:[]),vs=vv.length>mx?vv.filter((q,k)=>k%Math.ceil(vv.length/mx)===0):vv,srcs=[d.u,d.c,...vs].filter(q=>q&&String(q).startsWith('data:image/'));
+      E=[];for(const src of srcs){const im=new Image();im.src=src;await im.decode();E.push(emb(im));await new Promise(r=>setTimeout(r,0))}if(x.at>=0)idbSet(key,E)}
+    REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n);const g=document.getElementById('vdg');if(g&&live&&!REF.length)g.textContent='⏳ Preparando videos '+n+' de '+L.length+' (solo la 1ª vez)…'}
   REF=out}catch(e){REF=[]}}
 let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.8;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
-  const e=emb(c),B={};for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];if(!(B[r.m]>=d))B[r.m]=d}
-  const L=Object.entries(B).sort((x,y)=>y[1]-x[1]),s1=L[0]?.[1]||0,s2=L[1]?.[1]||0;
-  /* mejor SKU >= .60 y con ventaja de .03 sobre el segundo; debe repetirse en 2 lecturas seguidas */
-  const m=L[0]&&s1>=.60&&(s1-s2>=.03||L.length===1)?L[0][0]:null;IMI={m:L[0]?.[0],s:s1,ok:!!m};
-  const ok=m&&IMLAST===m;IMLAST=m;return ok?m:null}
+  const e=emb(c),L=[];for(const r of REF){let d=0;for(let i=0;i<e.length;i++)d+=e[i]*r.e[i];L.push([r.m,d])}L.sort((x,y)=>y[1]-x[1]);
+  /* compara contra TODOS los SKUs con video: los 3 más parecidos deben ser del mismo SKU (>= .68) y repetirse en 3 lecturas seguidas */
+  const k=L.slice(0,3),m=k.length===3&&k.every(x=>x[0]===k[0][0]&&x[1]>=.68)?k[0][0]:null;IMI={m:L[0]?.[0],s:L[0]?.[1]||0,ok:!!m};
+  IMRUN=m&&m===IMLAST?IMRUN+1:m?1:0;IMLAST=m;return m&&IMRUN>=3?m:null}
+let IMRUN=0;
 let IMLAST=null;
 let LASTM=null,seen={},lastSeen='',t0=0,pres={},miss={},porCaja=false,hist=[],hit={},actx=null,BOX=null,EAN={},bdet=null,TRK=[],lastBC=0,UNK={};
 async function getBD(){if(bdet)return bdet;try{if(!('BarcodeDetector' in window)){const mod=await import('https://cdn.jsdelivr.net/npm/barcode-detector@2/+esm');window.BarcodeDetector=mod.BarcodeDetector}
@@ -487,7 +490,7 @@ async function getBD(){if(bdet)return bdet;try{if(!('BarcodeDetector' in window)
 function addCount(o,m,n,bb,src){LASTM=m;seen[cur].add(m);const i=itemOf(o,m);counts[m]=(counts[m]||0)+n;hist.push({m,n});save();const c=counts[m],bad=i.extra||c>i.q;
   lastSeen=(i.extra?'NO CONSTA: ':'')+i.d+'  '+(i.extra?c:c+'/'+i.q)+(n>1?' (+1 caja)':' (+1)');beep(!bad);
   if(bb)BOX={...bb,t:Date.now(),col:bad?'#ff8a80':'#7CFFB2',lab:'+'+n+'  '+i.d+'  '+(i.extra?'NO CONSTA '+c:c+'/'+i.q)};updHud()}
-function updHud(){const o=orders[cur];if(!o)return;const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').innerHTML=`<span class="vrc">Reconocidos <b>${o.items.filter(i=>seen[cur]?.has(i.m)).length}</b> de ${o.items.length} SKUs</span> <span style="opacity:.8;font-size:14px">· Confirmados ${o.items.filter(i=>CONF.has(i.m)).length}</span>`;if($('#vlast'))$('#vlast').hidden=!!PEND;
+function updHud(){const o=orders[cur];if(!o)return;const n=o.items.filter(i=>(counts[i.m]||0)===i.q).length;if($('#vcnt'))$('#vcnt').innerHTML=`<span class="vrc">Reconocidos <b>${o.items.filter(i=>seen[cur]?.has(i.m)).length}</b> de ${o.items.length} SKUs</span> `;if($('#vlast'))$('#vlast').hidden=!!PEND;
   if($('#vlast')&&LASTM){const i=itemOf(o,LASTM),c=counts[LASTM]||0,st=i.extra?['NO CONSTA','#ff8a80']:c===i.q?['COMPLETO','#7CFFB2']:c<i.q?['FALTAN '+(i.q-c),'#ffd27a']:['SOBRAN '+(c-i.q),'#ff8a80'];
     $('#vlast').innerHTML=`<div style="background:#000b;border-radius:14px;padding:10px 12px;border-left:6px solid ${st[1]}"><div style="font-size:12px;opacity:.7;font-weight:600">DETECTADO</div><div style="font-size:18px;font-weight:800;line-height:1.2">${esc(i.d)}</div><div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="font-size:30px;font-weight:800;font-variant-numeric:tabular-nums">${c}${i.extra?'':' / '+i.q}</span><span style="background:${st[1]};color:#111;border-radius:99px;padding:3px 10px;font-weight:800;font-size:13px">${st[0]}</span></div></div>`}const u=Object.keys(UNK).length;if($('#vunk')){$('#vunk').hidden=!u;$('#vunk').textContent='⚠ Asignar '+u+' código'+(u>1?'s':'')+' nuevo'+(u>1?'s':'')}}
 async function bLoop(){const v=$('#vid');if(!live||!v)return;
@@ -543,14 +546,15 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   const nv=o.items.length;dg(mnet?'⏳ Preparando…':'⏳ Cargando reconocimiento (la 1ª vez tarda ~30 s)…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
   if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;
-  const nr=new Set(REF.map(r=>r.m)).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Cada SKU reconocido aparece abajo para confirmar su cantidad.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMN=0;iLoop()}
+  const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Recorre el alistamiento con la cámara. Los SKUs reconocidos se registran solos; al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;IMN=0;iLoop()}
 /* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
 let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
   if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);
-    if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
-      BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+(CONF.has(m)?'  ✓ '+c+'/'+it.q:'  · confirmar')};
-      if(!CONF.has(m)&&!(SKIP[m]>now)&&PEND!==m&&!PQ.includes(m)){seen[cur].add(m);if(PEND)PQ.push(m);else showConf(m)}LSEEN[m]=now;updHud()}
+    if(m&&!o.items.some(i=>i.m===m)){if($('#vlast'))$('#vlast').innerHTML='<span style="color:#ffb4a8;font-size:16px">'+esc(base[m]?.d||m)+' · no está en este pedido</span>'}
+    else if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.8,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
+      BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+'  ✓'};
+      if(!CONF.has(m)){seen[cur].add(m);CONF.add(m);counts[m]=it.q;LASTM=m;hist.push({m,n:it.q});save();if($('#vlast'))$('#vlast').innerHTML='✓ '+esc(it.d)}LSEEN[m]=now;updHud()}
     if(++IMN%3===0&&$('#vdg')){const g=$('#vdg'),it=IMI&&IMI.m?itemOf(o,IMI.m):null,pc=IMI?Math.round(IMI.s*100):0;
       if(PEND){g.className='vstat ok';g.textContent='✓ Reconocido: '+itemOf(o,PEND).d}
       else if(it&&IMI.ok){g.className='vstat ok';g.textContent='✓ '+it.d+' · '+pc+'%'}
@@ -737,7 +741,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215210501';
+const APP_V='20261215211204';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
