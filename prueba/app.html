@@ -70,7 +70,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
 .tc{position:relative;padding:14px 14px 14px 18px;overflow:hidden;transition:transform .1s}.tc:active{transform:scale(.99)}.tc::before{content:'';position:absolute;inset:0 auto 0 0;width:6px;background:var(--st)}
 .tc .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.tc .tr{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.3px}
 .pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--st) 16%,transparent);color:var(--st);white-space:nowrap}
-.tc .meta{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;margin-top:10px}.tc .meta div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}.tc .meta small{display:block;font-size:11px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.4px}.tc .meta b{font-size:15px;font-variant-numeric:tabular-nums}
+.tc .meta{display:grid;grid-template-columns:2.2fr 1fr 1fr;gap:6px;margin-top:10px}.tc .meta div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}.tc .meta small{display:block;font-size:11px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.4px}.tc .meta b{font-size:15px;font-variant-numeric:tabular-nums}
 .empty{text-align:center;padding:40px 16px;color:var(--mut)}.empty svg{opacity:.5;margin-bottom:8px}.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
 a.back{display:inline-block;color:var(--acc2);text-decoration:none;font-weight:700;margin:0 0 8px;padding:6px 0}
 .vj{display:inline-block;margin:4px 0 2px;padding:3px 12px;border-radius:8px;background:var(--acc);color:#111;font-weight:800;font-size:15px;letter-spacing:.5px}.vj.v2{background:#e08a00;color:#111}
@@ -100,7 +100,7 @@ a.back{display:inline-flex;align-items:center;gap:4px;font-size:15px;padding:6px
 /* listas de transportes */
 .kp3{gap:10px}.kp3 button{background:var(--card);border:1px solid var(--line);border-radius:var(--r);min-height:84px;padding:12px 14px;position:relative;overflow:hidden}.kp3 button::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--st)}
 .kp3 b{font-size:32px}.kp3 span{font-size:13.5px}
-.tc{border-radius:var(--r);padding:16px 16px 14px 20px;margin:12px 0}.tc .tr{font-size:24px;letter-spacing:.8px}.tc .meta{grid-template-columns:1.6fr 1fr 1fr}.tc .meta div{background:var(--bg);border:0;border-radius:12px;padding:8px 10px}.tc .meta b{font-size:17px}
+.tc{border-radius:var(--r);padding:16px 16px 14px 20px;margin:12px 0}.tc .tr{font-size:24px;letter-spacing:.8px}.tc .meta{grid-template-columns:2.2fr 1fr 1fr}.tc .meta div:first-child b{white-space:nowrap}.tc .meta div{background:var(--bg);border:0;border-radius:12px;padding:8px 10px}.tc .meta b{font-size:17px}
 .tc .muted{margin-top:4px}.tc .top>div>.vj{margin:6px 0 2px}
 .pill{font-size:12.5px;padding:5px 11px;letter-spacing:.2px}
 .vj{border-radius:8px;font-size:13px;padding:3px 10px;letter-spacing:.6px}
@@ -730,7 +730,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215203704';
+const APP_V='20261215204048';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
