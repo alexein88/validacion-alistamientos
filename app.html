@@ -408,7 +408,7 @@ function novedadesSheet(){const o=orders[cur];const L=[...o.items.filter(i=>(cou
   const apply=()=>{document.querySelectorAll('[data-q]').forEach(inp=>{const m=inp.dataset.q,v=Math.max(0,parseInt(inp.value)||0);if(m.startsWith('x:')&&!v)delete counts[m];else counts[m]=v});save()};
   $('#nc').onclick=()=>{apply();close();renderWork()};$('#nf').onclick=()=>{apply();$('#nf').disabled=true;doFinal()}}
 async function novSheet(t){const o=orders[t];const a=await db.doc('conteos/'+t+'_A').get();if(!a.exists)return qrSheet(t);const N=nov(o,a.data().c||{});
-  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${ad.fin&&ad.inicio?`<p style="font-size:18px;margin:6px 0"><b>⏱ Tiempo de conteo: ${fmtT(ad.fin-ad.inicio)}</b></p>`:''}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}
+  const ad=a.data();sheet(`<h2>Resumen ${esc(t)}</h2><div>${info(o)}</div>${regBox(ad,o,'Registro del conteo')}${N.html}${SHARED?'':'<button class="pri" id="nq" style="width:100%;margin-top:14px">Ver QR para el verificador</button>'}
   <div class="row" style="margin-top:14px;position:sticky;bottom:0;background:var(--card);padding:8px 0;flex-wrap:nowrap"><button class="pri" id="nvb" style="flex:1;min-height:52px">Volver</button>${!['verificando','cerrado'].includes(o.estado)?'<button id="nvr" style="flex:1;min-height:52px">Volver a contar</button>':''}</div>`);
   $('#nq')&&($('#nq').onclick=()=>qrSheet(t));$('#nvb').onclick=()=>{close();route()};
   $('#nvr')&&($('#nvr').onclick=async()=>{if(cur){toast('Primero finaliza el transporte abierto',1);return}const me=ses?.nombre||ls.get('nombre')||'',mio=Object.values(orders).find(x=>x.estado==='alistando'&&x.porA===me&&x.transporte!==t);if(mio){toast('Primero finaliza el transporte '+(mio.vehiculo||mio.transporte),1);return}
@@ -513,6 +513,9 @@ function drawBox(){const cv=$('#vov'),v=$('#vid');if(!cv||!v)return;const W=cv.w
   g.setLineDash([10,8]);g.strokeStyle='#ffffff55';g.lineWidth=2;g.strokeRect(vw*.05*s+ox,vh*.1*s+oy,vw*.9*s,vh*.8*s);g.setLineDash([]);
   if(!BOX||Date.now()-BOX.t>1500)return;const pad=14;let x=BOX.x0*s+ox-pad,y=BOX.y0*s+oy-pad,w=(BOX.x1-BOX.x0)*s+2*pad,h=(BOX.y1-BOX.y0)*s+2*pad;
   g.lineWidth=5;g.strokeStyle=BOX.col;g.strokeRect(x,y,w,h);g.font='bold 18px system-ui,sans-serif';const tw=Math.min(W-20,g.measureText(BOX.lab).width+16);const ly=y>40?y-34:y+h+4;g.fillStyle=BOX.col;g.fillRect(Math.max(4,x),ly,tw,30);g.fillStyle='#000';g.fillText(BOX.lab,Math.max(4,x)+8,ly+21,tw-16)}
+const hhmm=t=>t?new Date(t).toLocaleTimeString('es-EC',{hour:'numeric',minute:'2-digit'}):'—';
+function regBox(d,o,tit){if(!d)return`<div class="card" style="margin:8px 0;padding:10px 12px"><b>${tit}</b><p class="muted" style="margin:4px 0 0">Pendiente</p></div>`;const c=d.c||{},n=o.items.filter(i=>(c[i.m]||0)>0).length,u=Object.values(c).reduce((a,b)=>a+(+b||0),0);
+  return`<div class="card" style="margin:8px 0;padding:10px 12px"><b>${tit}${d.quien?' · '+esc(d.quien):''}</b><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px;font-size:15px"><div>🟢 Inicio: <b>${hhmm(d.inicio)}</b></div><div>🏁 Fin: <b>${d.fin?hhmm(d.fin):'en curso'}</b></div><div>⏱ Tiempo: <b>${d.fin&&d.inicio?fmtT(d.fin-d.inicio):'en curso'}</b></div><div>📦 SKUs contados: <b>${n} de ${o.items.length}</b></div><div>🔢 Unidades: <b>${u}</b></div></div></div>`}
 const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const tIni=()=>cdoc?.inicio||t0||Date.now();
 
@@ -659,7 +662,7 @@ async function vReporte(){
   const er=rows.filter(x=>x.err).length;const dur=d=>d&&d.fin&&d.inicio?fmtT(d.fin-d.inicio):'en curso';
   const NV=nov(o,(V||A).c||{});
   $('#rep').innerHTML=`<div class="card"><h2 style="margin:0">Resumen ${V?'del reconteo final':'de la primera revisión'}</h2><div>${info(o)}</div>${NV.html}</div><div class="kpis k3" style="margin:14px 0"><div style="--c:var(--acc2)"><b>${rows.length}</b><span class="muted">SKUs</span></div><div style="--c:${er?'var(--bad)':'var(--ok)'}"><b>${er}</b><span class="muted">SKUs con error</span></div><div style="--c:var(--ok)"><b>${rows.length?Math.round((rows.length-er)/rows.length*100):0}%</b><span class="muted">exactitud del auxiliar</span></div></div>
-  <p style="font-size:17px">⏱ Tiempo de conteo · Auxiliar <b>${esc(A?.quien||'—')}</b>: <b>${dur(A)}</b> · Verificador <b>${esc(V?.quien||'—')}</b>: <b>${V?dur(V):'pendiente'}</b></p>
+  ${regBox(A,o,'Verificación Auxiliar')}${regBox(V,o,'Verificación Controlador')}
   <div class="row" style="margin-bottom:8px"><button id="cp">Copiar para Excel</button><label class="row muted"><input type="checkbox" id="soloErr" style="width:22px;height:22px"> Solo errores</label></div>
   <table class="stack"><thead><tr><th>SKU</th><th>Descripción</th><th class="n">Pedido</th><th class="n">Auxiliar</th><th class="n">Verificador</th><th>Resultado</th></tr></thead><tbody id="tb"></tbody></table>`;
   const draw=()=>{const se=$('#soloErr').checked;$('#tb').innerHTML=rows.filter(x=>!se||x.err).map(x=>`<tr><td>${esc(x.i.m)}</td><td>${esc(x.i.d)}</td><td class="n">${x.i.q}</td><td class="n">${x.na}</td><td class="n">${x.nv??'—'}</td><td class="${x.err?'res-bad':'res-ok'}">${esc(x.r)}</td></tr>`).join('')};
@@ -730,7 +733,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215204316';
+const APP_V='20261215204446';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
