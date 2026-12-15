@@ -265,7 +265,7 @@ function vCargar(){
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>sheet(`<h2>¿Borrar transporte ${esc(b.dataset.del)}?</h2><p class="muted">Se borran también los conteos de alistador y verificador.</p><div class="row"><button class="dang" id="ok">Sí, borrar</button><button id="no">Cancelar</button></div>`)||($('#no').onclick=close,$('#ok').onclick=async()=>{const t=b.dataset.del;await Promise.all([db.doc('ordenes/'+t).delete(),db.doc('conteos/'+t+'_A').delete(),db.doc('conteos/'+t+'_V').delete()]);close();toast('Borrado')}));
 }
 let UPMSG='';const bk=()=>ses?.up?'<a href="#inicio" class="back">‹ Inicio</a>':'';
-function vFotos(){$('#main').innerHTML=`${bk()}<h2>Fotos de productos</h2>`+(SHARED?`<div class="card"><span class="muted" id="fcnt"></span><p class="muted" style="margin:2px 0 8px">Video 20 s: mueve la cámara alrededor del producto (cerca, lejos, distintos lados) y también como va en el alistamiento.</p><input type="search" id="fq" placeholder="Filtrar por descripción o código SAP"><div class="row" style="margin:8px 0"><label class="row muted"><input type="radio" name="ff" value="" checked style="width:20px;height:20px"> Todos</label><label class="row muted"><input type="radio" name="ff" value="no" style="width:20px;height:20px"> Sin foto</label><label class="row muted"><input type="radio" name="ff" value="si" style="width:20px;height:20px"> Con foto</label></div><div class="chips" id="flet" style="flex-wrap:wrap"></div><div id="fr"></div><button id="fmore" style="width:100%;margin-top:8px">Ver más</button></div>`:'<p class="muted">Requiere la base compartida.</p>');if(SHARED)fotosUI()}
+function vFotos(){$('#main').innerHTML=`${bk()}<h2>Fotos de productos</h2>`+(SHARED?`<div class="card"><span class="muted" id="fcnt"></span><button id="retr" class="pri" style="width:100%;margin:4px 0 8px">🧠 Actualizar reconocimiento (después de grabar videos)</button><p class="muted" style="margin:2px 0 8px">Video 20 s: mueve la cámara alrededor del producto (cerca, lejos, distintos lados) y también como va en el alistamiento.</p><input type="search" id="fq" placeholder="Filtrar por descripción o código SAP"><div class="row" style="margin:8px 0"><label class="row muted"><input type="radio" name="ff" value="" checked style="width:20px;height:20px"> Todos</label><label class="row muted"><input type="radio" name="ff" value="no" style="width:20px;height:20px"> Sin foto</label><label class="row muted"><input type="radio" name="ff" value="si" style="width:20px;height:20px"> Con foto</label></div><div class="chips" id="flet" style="flex-wrap:wrap"></div><div id="fr"></div><button id="fmore" style="width:100%;margin-top:8px">Ver más</button></div>`:'<p class="muted">Requiere la base compartida.</p>');if(SHARED){fotosUI();$('#retr').onclick=retrainAll}}
 function vBase(){$('#main').innerHTML=`${bk()}<div class="row" style="justify-content:space-between"><h2 style="margin:0">Base de cajas</h2><button class="pri" id="badd">+ Agregar SKU</button></div>
   <input type="search" id="bq" placeholder="Código SAP o descripción" style="margin-top:12px"><div id="bl" style="margin-top:8px"></div>`;
   const draw=()=>{const t=norm($('#bq').value).split(' ').filter(Boolean);const L=Object.entries(base).filter(([k,v])=>t.every(w=>norm(v.d+' '+k).includes(w))).sort((a,b)=>a[1].d.localeCompare(b[1].d)).slice(0,60);
@@ -502,11 +502,11 @@ async function loadRefs(o,prog){if(!SHARED){REF=[];return}try{const inO=new Set(
         if(inO.has(m))for(const ang of [90,270]){const w=im.naturalWidth,h=im.naturalHeight,cv=document.createElement('canvas');cv.width=h;cv.height=w;const x=cv.getContext('2d');x.translate(h/2,w/2);x.rotate(ang*Math.PI/180);x.drawImage(im,-w/2,-h/2);E.push(emb(cv))}
         await new Promise(r=>setTimeout(r,0))}if(x.at>=0)idbSet(key,E)}
     REFC[m]={k:key,e:E};for(const e of E)out.push({m,e});n++;prog&&prog(n);const g=document.getElementById('vdg');if(g&&live&&!REF.length)g.textContent='⏳ Preparando videos '+n+' de '+L.length+' (solo la 1ª vez)…'}
-  REF=out;MU=null;WIN=[];CLS=null}catch(e){REF=[]}}
-let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.55;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
+  REF=out;MU=null;WIN=[];if(CLS?.src!=='srv')CLS=null}catch(e){REF=[]}}
+let IMC=null,IMI=null;function imgMatch(v){if((!REF.length&&!CLS)||!mnet)return null;const c=IMC||(IMC=document.createElement('canvas')),z=Math.min(v.videoWidth,v.videoHeight)*.55;c.width=c.height=224;c.getContext('2d').drawImage(v,(v.videoWidth-z)/2,(v.videoHeight-z)/2,z,z,0,0,224,224);
   /* 15-dic: embeddings CENTRADOS (se resta el promedio de todas las referencias: quita fondo/iluminación comunes) + voto de 3 vecinos + ventana de 8 lecturas.
      Medido con los 120 videos: con 3 de 3 vecinos casi nunca acepta un producto ajeno (~0,5% por lectura). */
-  if(!MU){const d=REF[0].e.length;MU=new Float32Array(d);for(const r of REF)if(r.e)for(let i=0;i<d;i++)MU[i]+=r.e[i]/REF.length}
+  if(!CLS&&!MU){const d=REF[0].e.length;MU=new Float32Array(d);for(const r of REF)if(r.e)for(let i=0;i<d;i++)MU[i]+=r.e[i]/REF.length}
   const er=emb(c),OI=new Set((orders[cur]?.items||[]).map(i=>i.m));let fw=null,L=[],q=null;
   if(CLS){/* MODELO ENTRENADO con los videos (15-dic): por lectura ~65% acierta, 0% confunde SKUs del pedido, ~0,7% acepta producto ajeno */
     const p=tf.tidy(()=>CLS.model.predict(tf.tensor2d([Array.from(er)])).dataSync());const s=Array.from(p,(v,j)=>[CLS.ms[j],v]).sort((a,b)=>b[1]-a[1]);L=s;
@@ -515,10 +515,26 @@ let IMC=null,IMI=null;function imgMatch(v){if(!REF.length||!mnet)return null;con
   const t3=L.slice(0,3),vc={};for(const x of t3)vc[x[0]]=(vc[x[0]]||0)+1;fw=Object.entries(vc).find(x=>x[1]>=3||(x[1]>=2&&OI.has(x[0])&&t3[0][0]===x[0]))}/* SKU del pedido: 1º y 2 de 3; ajeno: 3 de 3 *//* los 3 vecinos del mismo SKU (antes 2 de 3: registraba SKUs no mostrados) */WIN.push(fw?fw[0]:null);if(WIN.length>8)WIN.shift();
   const wc={};for(const x of WIN)if(x)wc[x]=(wc[x]||0)+1;const W=Object.entries(wc).sort((a,b)=>b[1]-a[1]),b1=W[0],b2=W[1];
   const m=b1&&b1[1]>=3&&!(b2&&b2[1]>=2)?b1[0]:null;IMI={fw:fw?fw[0]:null,m:b1?b1[0]:L[0]?.[0],cnt:b1?b1[1]:0,s:L[0]?.[1]||0,ok:!!m,dud:b1&&b2&&b2[1]>=2?b2[0]:null,c:q};return m}
-let MU=null,WIN=[],CLS=null,CLSK='';
+let MU=null,WIN=[],CLS=null,CLSK='',MODP=null;
+/* reentrena el modelo central con TODOS los videos (solo Alex/Edison/John, tarda unos minutos) */
+async function retrainAll(){sheet('<h2>Actualizar reconocimiento</h2><p class="muted">Entrena la cámara con todos los videos grabados. Deja la pantalla encendida; tarda unos minutos.</p><p id="rtp" style="font-size:18px;font-weight:800">Preparando…</p>');const P=t=>{const e=document.getElementById('rtp');if(e)e.textContent=t};
+  try{await getNet();const qs=await db.collection('fotos').get();const docs=qs.docs.filter(d=>!OBS.has(d.id));const X=[],Yc=[];let i=0;
+    for(const d of docs){i++;P('Procesando videos '+i+' de '+docs.length+'…');const f=d.data(),vv=Array.isArray(f.v)?f.v:[],vs=vv.length>10?vv.filter((q,k)=>k%Math.ceil(vv.length/10)===0):vv;
+      for(const src of [f.u,f.c,...vs].filter(q=>q&&String(q).startsWith('data:image/'))){const im=new Image();im.src=src;await im.decode();X.push(Array.from(emb(im)));Yc.push(d.id);
+        for(const ang of [90,270]){const w=im.naturalWidth,h=im.naturalHeight,cv=document.createElement('canvas');cv.width=h;cv.height=w;const x=cv.getContext('2d');x.translate(h/2,w/2);x.rotate(ang*Math.PI/180);x.drawImage(im,-w/2,-h/2);X.push(Array.from(emb(cv)));Yc.push(d.id)}
+        await new Promise(r=>setTimeout(r,0))}}
+    const ms=[...new Set(Yc)].sort(),n=ms.length,dim=X[0].length,idx=Object.fromEntries(ms.map((m,j)=>[m,j]));P('Entrenando con '+n+' SKUs…');
+    const model=tf.sequential({layers:[tf.layers.dense({inputShape:[dim],units:n,activation:'softmax'})]});model.compile({optimizer:tf.train.adam(0.005),loss:'categoricalCrossentropy'});
+    const tx=tf.tensor2d(X),ty=tf.oneHot(tf.tensor1d(Yc.map(m=>idx[m]),'int32'),n);await model.fit(tx,ty,{epochs:80,batchSize:64,shuffle:true,verbose:0,callbacks:{onEpochEnd:e=>P('Entrenando… '+Math.round((e+1)/80*100)+'%')}});tx.dispose();ty.dispose();
+    const[k,b]=model.layers[0].getWeights(),K=await k.data(),B=Array.from(await b.data()),sc=new Array(n).fill(0);for(let j=0;j<K.length;j++)sc[j%n]=Math.max(sc[j%n],Math.abs(K[j]));for(let c=0;c<n;c++)sc[c]=sc[c]/127||1e-6;
+    let bin='';for(let j=0;j<K.length;j++){const q=Math.max(-127,Math.min(127,Math.round(K[j]/sc[j%n])));bin+=String.fromCharCode(q&255)}
+    await db.doc('conteos/_modelo').set({at:Date.now(),dim,ms,b:B,sc,k:btoa(bin),por:ses?.nombre||''});CLS=null;P('✅ Listo: '+n+' SKUs. Todos los celulares usan el modelo nuevo.')}catch(e){P('No se pudo actualizar: '+(e&&e.message||e))}}
+/* modelo central (conteos/_modelo): pesos int8 de una capa softmax sobre MobileNet, entrenado con TODOS los videos (y girados) */
+function loadModel(){if(CLS&&CLS.src==='srv')return Promise.resolve();if(MODP)return MODP;MODP=(async()=>{try{const s=await db.doc('conteos/_modelo').get();if(!s.exists)return;const d=s.data(),n=d.ms.length,dim=d.dim,raw=atob(d.k),K=new Float32Array(dim*n);
+  for(let i=0;i<K.length;i++){const v=raw.charCodeAt(i);K[i]=(v>127?v-256:v)*d.sc[i%n]}const model=tf.sequential({layers:[tf.layers.dense({inputShape:[dim],units:n,activation:'softmax'})]});model.layers[0].setWeights([tf.tensor2d(K,[dim,n]),tf.tensor1d(d.b)]);CLS={model,ms:d.ms,src:'srv',at:d.at}}catch(e){}finally{MODP=null}})();return MODP}
 /* entrena un clasificador (1 capa softmax) sobre las referencias; se guarda en el teléfono y solo se reentrena si cambian los videos */
 async function trainCls(dg){try{const R=REF.filter(r=>r.e);const ms=[...new Set(R.map(r=>r.m))].sort();if(ms.length<2)return;let h=5381;const hs=Object.keys(REFC).sort().map(m=>REFC[m].k).join(';')+'#'+R.length;for(let i=0;i<hs.length;i++)h=(h*33+hs.charCodeAt(i))>>>0;const key='W1|'+h+'|'+ms.length+'|'+R.length;
-  if(CLS&&CLSK===key)return;const idx=Object.fromEntries(ms.map((m,i)=>[m,i])),dim=R[0].e.length;
+  if(CLS&&(CLSK===key||CLS.src==='srv'))return;const idx=Object.fromEntries(ms.map((m,i)=>[m,i])),dim=R[0].e.length;
   const model=tf.sequential({layers:[tf.layers.dense({inputShape:[dim],units:ms.length,activation:'softmax'})]});
   const W=await idbGet(key);if(W&&W.k&&W.k.length===dim*ms.length){model.layers[0].setWeights([tf.tensor2d(W.k,[dim,ms.length]),tf.tensor1d(W.b)])}
   else{dg&&dg('🧠 Entrenando con tus videos… (solo la 1ª vez, ~30 s)');model.compile({optimizer:tf.train.adam(0.005),loss:'categoricalCrossentropy'});const X=tf.tensor2d(R.map(r=>Array.from(r.e))),Y=tf.oneHot(tf.tensor1d(R.map(r=>idx[r.m]),'int32'),ms.length);
@@ -587,12 +603,14 @@ async function openScan(){hpush();SCANID++;LSEEN={};PEND=null;PQ=[];SKIP={};CONF
   const dg=t=>{if($('#vdg'))$('#vdg').textContent=t};
   const nv=o.items.length;dg(mnet?'⏳ Preparando…':'⏳ Cargando reconocimiento (la 1ª vez tarda ~30 s)…');
   try{await getNet()}catch(e){dg('No se pudo cargar el reconocimiento. Revisa internet.');$('#vst').textContent='Sin reconocimiento: usa los botones +1 de la lista.';return}
-  if(!live)return;dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;trainCls(dg).then(()=>{if(CLS&&live&&$('#vst'))$('#vst').textContent='🧠 Modelo listo. Pasa cada producto dentro del recuadro.'});
-  const nr=new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Pasa cada producto por el recuadro y sácalo: suma +1 cada vez que entra. Si se queda quieto no vuelve a contar. Al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;WIN=[];IMN=0;LRN={};LCNT={};LFW={};ARM={};iLoop()}
+  if(!live)return;dg('⏳ Cargando modelo…');await loadModel();if(!live)return;
+  /* con el modelo central no se descargan videos: la cámara queda lista en segundos */
+  if(!(CLS&&CLS.src==='srv')){dg('⏳ Preparando videos de referencia…');$('#vst').textContent='Preparando productos de referencia…';await prepRefs(o);if(!live)return;trainCls(dg)}
+  const nr=CLS&&CLS.src==='srv'?o.items.filter(i=>CLS.ms.includes(i.m)).length:new Set(REF.map(r=>r.m).filter(m=>o.items.some(i=>i.m===m))).size;dg(nr?'🔎 Buscando… · '+nr+' de '+nv+' SKUs con video':'⚠ Ningún SKU de este transporte tiene video');if(!nr&&$('#vdg'))$('#vdg').className='vstat bad';$('#vst').textContent=nr?'Pasa cada producto por el recuadro y sácalo: suma +1 cada vez que entra. Si se queda quieto no vuelve a contar. Al Finalizar ves el detalle.':'Ningún SKU de este transporte tiene video de referencia. Grábalos en Fotos de productos.';IMLAST=null;IMRUN=0;WIN=[];IMN=0;LRN={};LCNT={};LFW={};ARM={};iLoop()}
 /* MODO BARRIDO: la cámara reconoce el SKU y se confirma la cantidad con un toque (sugerida = lo pedido) */
 let LRN={},LCNT={},LFW={},ARM={};let IMN=0,LSEEN={},CONF=new Set(),PEND=null,PQ=[],PV=0,SKIP={};
 function iLoop(){const v=$('#vid');if(!live||!v)return;const t1=performance.now();
-  if(v.videoWidth&&mnet&&REF.length){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);if(IMI?.fw){const f=IMI.fw;if(!LFW[f]||now-LFW[f]>700)ARM[f]=true;LFW[f]=now}
+  if(v.videoWidth&&mnet&&(REF.length||CLS)){try{const o=orders[cur],now=Date.now(),m=imgMatch(v);if(IMI?.fw){const f=IMI.fw;if(!LFW[f]||now-LFW[f]>700)ARM[f]=true;LFW[f]=now}
     if(m&&!o.items.some(i=>i.m===m)){if((IMI?.cnt||0)>=5&&$('#vlast'))if($('#vlast'))$('#vlast').innerHTML='<div class="wms-a">⚠ Producto no incluido en la orden: '+esc(base[m]?.d||m)+'</div>'}
     else if(m){const it=itemOf(o,m),z=Math.min(v.videoWidth,v.videoHeight)*.55,bb={x0:(v.videoWidth-z)/2,y0:(v.videoHeight-z)/2,x1:(v.videoWidth+z)/2,y1:(v.videoHeight+z)/2},c=counts[m]||0;
       BOX={...bb,t:now,col:CONF.has(m)?(c===it.q?'#7CFFB2':'#ff8a80'):'#FFC400',lab:it.d+'  '+(counts[m]||0)+'/'+it.q};
@@ -789,7 +807,7 @@ function logout(){ses=null;try{sessionStorage.removeItem('va:ses')}catch(e){}sto
 /* ---------- base compartida (Firebase). Vacío = cada teléfono guarda lo suyo ---------- */
 const FB={apiKey:'AIzaSyDn2hzLEhePwyXtpjZyOBGjCKCDo8392pw',authDomain:'validacion-alistamientos.firebaseapp.com',projectId:'validacion-alistamientos',appId:'1:1003532741678:web:8373d018da8b4a4c7ac3bf'};let SHARED=false;
 /* ---------- se actualiza sola cuando hay versión nueva ---------- */
-const APP_V='20261215221632';
+const APP_V='20261215222232';
 async function checkV(){try{const r=await fetch('version.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&!live&&!$('#sheet').classList.contains('on')){clearTimeout(saveT);location.reload()}}catch(e){}}
 setInterval(checkV,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkV()});
